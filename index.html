@@ -105,6 +105,7 @@ button:has(>.ico){display:inline-flex;align-items:center;justify-content:center;
 .gloss .gf{display:block;margin-top:4px}
 .algo-abbr{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}
 .algo-abbr b{color:var(--ink);margin-right:4px}
+sup{line-height:0} /* a superscript must not make its line taller than the rows around it */
 .how{display:grid;gap:12px}
 .how ol{margin:0;padding-left:20px;display:grid;gap:4px}
 .rule{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
@@ -504,7 +505,7 @@ function recomputePaging(){
   ["las","pas","page"].forEach(k=>{const b=bytes(pg[k]),l=log2(b);$("pow-"+k).innerHTML=l===null?`${num(b)} B is not a power of two`:`= ${pow(l)} bytes`});
   $("pg-err").hidden=!pres.err;$("pg-err").textContent=pres.err?pres.err.join(" "):"";
   tstep=Math.max(0,Math.min(tstep,pg.addrs.length-1));
-  renderParams();renderX();renderTrans();
+  renderParams();renderX();lockTrans();
 }
 function renderParams(){
   const r=pres;if(r.err){$("params").innerHTML="";return}
@@ -566,8 +567,22 @@ function recomputeFrames(){
   $("fa-err").hidden=!errs.length;$("fa-err").textContent=errs.join(" ");
   fres=errs.length?null:allocate(d.procs,{free:d.free,swap:mode==="swap",algo,q});
   fstep=fres?Math.min(fstep,fres.steps.length-1):0;ft=fres?Math.max(fres.steps[fstep].s,Math.min(ft,fres.steps[fstep].e-1)):0;
-  renderViz();renderAnswers();
+  lockViz();renderAnswers();
 }
+/* Both steppers change length from step to step (the translation; the queues and the step note). Render every step once,
+   then hold each changing part at its tallest, so the card and the buttons under it don't move while stepping. Wrapping
+   depends on width, and practice hides the cards, so redo it on resize and when the cards show again. */
+function lockHeights(ids,n,show){
+  ids.forEach(k=>$(k).style.minHeight="");
+  if(!n||!$(ids[0]).offsetParent)return;
+  const h={};
+  for(let i=0;i<n;i++){show(i);ids.forEach(k=>h[k]=Math.max(h[k]||0,$(k).offsetHeight))}
+  ids.forEach(k=>$(k).style.minHeight=h[k]+"px");
+}
+function lockViz(){const s0=fstep,t0=ft;lockHeights(["fq","mq","rq","note"],fres?fres.steps.length:0,i=>{fstep=i;ft=fres.steps[i].s;renderViz()});fstep=s0;ft=t0;renderViz()}
+function lockTrans(){const s0=tstep;lockHeights(["tr"],pres&&!pres.err?pres.rows.length:0,i=>{tstep=i;renderTrans()});tstep=s0;renderTrans()}
+const relock=()=>mode==="paging"?lockTrans():lockViz();
+let rz=0;addEventListener("resize",()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(relock)});
 const chipP=(id,i,small,cls="")=>`<span class="chip${cls}"><span class="dot" style="--c:${col(i)}"></span>${id}${small?` <small>${small}</small>`:""}</span>`;
 const idx=id=>D().procs.findIndex(p=>p.id===id);
 function mapTable(map,ask){
@@ -625,6 +640,7 @@ function applyLock(){
   const lock=practice&&!checked;
   $("paging-view").classList.toggle("hide-work",lock);$("trpanel").hidden=lock;$("viz").hidden=lock;
   $("pbar").hidden=!practice;
+  if(!lock)relock();
 }
 function renderAll(){
   checked=false;$("score").textContent="";
