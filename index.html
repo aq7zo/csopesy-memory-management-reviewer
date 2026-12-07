@@ -1,0 +1,704 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Memory Management Reviewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preload" href="fonts/cal-sans-ui-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Same design tokens as the CPU Scheduling Reviewer, with the palette and top bar of the CSOPESY mock exam (Mock Exam
+   Builder tokens): warm paper page, ink-blue accent, Cal Sans UI, light by default with dark chosen via the toggle
+   (the theme key is shared, so both reviewers match). */
+:root{
+  color-scheme:light;
+  --bg:oklch(97.2% .004 95); --surface:oklch(100% 0 0); --surface-2:oklch(95.4% .006 95); --line:oklch(90.6% .008 95);
+  --ink:oklch(22.5% .007 95); --ink-2:oklch(41% .01 95); --muted:oklch(50.5% .011 95);
+  --accent:oklch(48% .16 262); --accent-soft:oklch(95.5% .019 262); --good:oklch(50% .125 150); --good-soft:oklch(95.5% .025 150); --bad:oklch(50% .17 28); --bad-soft:oklch(95.5% .022 28);
+  --on-p:#0b1016; --idle:oklch(92.4% .007 95);
+  --v-st:#9a5b00; --v-ct:#b4400f; --v-at:#2b62c4; --v-bt:#6b3fc4; --v-tat:#1c7a39; --v-wt:#b3245f; --v-pr:#5c6b00;
+  --p1:#f39a6b; --p2:#6fa8ef; --p3:#6cc58a; --p4:#b993e6; --p5:#f0c94b; --p6:#ef8fae; --p7:#5cc9c9; --p8:#b5c46a;
+  --body:"Cal Sans UI", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display:var(--body); --mono:var(--body);
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:oklch(18.2% .004 95); --surface:oklch(22.2% .005 95); --surface-2:oklch(25.3% .006 95); --line:oklch(30.5% .007 95);
+  --ink:oklch(94.3% .004 95); --ink-2:oklch(81.1% .006 95); --muted:oklch(69.5% .008 95);
+  --accent:oklch(74% .12 262); --accent-soft:oklch(29% .055 262); --good:oklch(76% .14 150); --good-soft:oklch(26% .035 150); --bad:oklch(77% .125 27); --bad-soft:oklch(26% .04 27); --idle:oklch(29.7% .007 95);
+  --v-st:#f0b43c; --v-ct:#ff9a6b; --v-at:#86a9ff; --v-bt:#b99bff; --v-tat:#5cc27a; --v-wt:#ff8ab5; --v-pr:#c8d96b;
+}
+@font-face{font-family:"Cal Sans UI";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/cal-sans-ui-latin-wght.woff2") format("woff2")}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:430 16px/1.55 var(--body);letter-spacing:-.026em;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 28px;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:0 auto;display:grid;gap:12px}
+.credit{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 4px}.credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}.credit a:hover{color:var(--accent)}
+h1,h2,h3{font-family:var(--display);font-weight:650;letter-spacing:-.042em;text-wrap:balance;margin:0;line-height:1.2}
+h2{font-size:1.375rem}
+h3{font-size:15px;letter-spacing:-.03em}
+/* sticky title bar, as in the mock exam: surface background with a 1px bottom border. Shadows stretch both across the
+   side gutters: the bar's own shadow is shifted up so it ends at the bar's bottom edge, the border's is shifted down and
+   the clip lets exactly 1px of it show. Shadows add no sideways scroll. */
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:20;min-height:3.5rem;padding-top:env(safe-area-inset-top,0px);margin-bottom:12px;background:var(--surface);box-shadow:0 -100vmax 0 100vmax var(--surface),0 100vmax 0 100vmax var(--line);clip-path:inset(0 -100vmax -1px)}
+.top h1{font-size:1rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (min-width:48rem){.top h1{font-size:1.125rem}}
+.top .icon-btn{width:40px;height:40px;background:transparent;border-color:transparent;color:var(--ink-2)}
+.top .icon-btn:hover{background:var(--surface-2);color:var(--ink)}
+.top nav{display:flex;gap:4px;align-items:center;margin-left:auto}
+.top nav a{font-size:14px;color:var(--ink-2);text-decoration:none;padding:6px 10px;border-radius:7px}
+.top nav a:hover{color:var(--ink);background:var(--surface-2)}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 72px)}
+p{margin:0}
+/* two columns: a content-width editor card on the left, everything it drives stacked on the right */
+.split{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;align-items:start}
+.split>.side{align-content:start;max-width:30rem}
+.col{display:grid;gap:12px;min-width:0;align-content:start}
+.fit{width:0;min-width:100%}
+.addrs{display:grid;grid-template-columns:repeat(2,max-content);gap:6px}
+.icon-btn{width:38px;height:38px;padding:0;display:grid;place-items:center;flex:none}
+@media (max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}.split>.side{max-width:none}}
+.label{font:600 11px/1.3 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.scroll{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:auto;font-variant-numeric:tabular-nums}
+th,td{padding:5px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 11px/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+td.num,th.num{text-align:center;font-family:var(--mono)}
+td.wrap{white-space:normal}
+input[type=number],input[type=text],select{font:14px var(--mono);padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=number]{width:64px}
+input[type=text]{width:100%;min-width:0}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=range]{accent-color:var(--accent);flex:1 1 200px;min-width:120px}
+button{font:500 14px var(--body);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--line)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+button.ghost{border-color:transparent;background:none;color:var(--muted);padding:4px 8px}
+button:has(>.ico){display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.ico{width:16px;height:16px;flex:none}
+.pid{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--mono)}
+.dot{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.tabs{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;justify-content:center}
+.tgroup{display:grid;gap:4px;justify-items:center}
+.tlabel{font:600 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.bracket{justify-self:stretch;height:7px;border:2px solid var(--muted);border-bottom:none;border-radius:2px 2px 0 0}
+.tbtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.algo-row{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end}
+.algo-card{grid-column:2;justify-items:center;max-width:100%}
+.qcard{justify-self:start;height:33px;font:500 14px var(--body);padding:0 4px 0 10px;align-content:center;margin-bottom:15px}
+@media (max-width:900px){.algo-row{grid-template-columns:minmax(0,1fr)}.algo-card{grid-column:auto}.algo-card,.qcard{justify-self:center}.qcard{margin-bottom:0}}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--bg);overflow:hidden}
+.stepper:focus-within{border-color:var(--accent)}
+.stepper button{border:none;border-radius:0;background:none;color:var(--muted);padding:0 4px;height:26px;display:grid;place-items:center}
+.stepper button:hover:not(:disabled){color:var(--ink);background:var(--accent-soft)}
+.stepper button:disabled{opacity:.35;cursor:default}
+.stepper input[type=number]{border:none;border-radius:0;background:none;width:30px;padding:2px 0;text-align:center}
+.stepper input:focus-visible{outline:none}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px 18px;margin:0}
+.gloss div{min-width:0}
+.gloss dt{font-weight:600}
+.gloss dd{margin:2px 0 0;color:var(--muted);font-size:14px}
+.gloss .gf{display:block;margin-top:4px}
+.algo-abbr{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}
+.algo-abbr b{color:var(--ink);margin-right:4px}
+.how{display:grid;gap:12px}
+.how ol{margin:0;padding-left:20px;display:grid;gap:4px}
+.rule{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
+.err{color:var(--bad);font-size:14px}
+.v{--c:var(--ink);color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border-radius:4px;padding:0 4px;font-weight:600;letter-spacing:0;white-space:nowrap}
+.v-st{--c:var(--v-st)}.v-ct{--c:var(--v-ct)}.v-at{--c:var(--v-at)}.v-bt{--c:var(--v-bt)}.v-tat{--c:var(--v-tat)}.v-pr{--c:var(--v-pr)}.v-wt{--c:var(--v-wt)}
+th .v{background:none;padding:0}
+/* specs + editors */
+.spec{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.spec>span:first-child{min-width:12.5em;font-weight:500}
+.spec input[type=number]{width:80px}
+.formula{color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:30px}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:5px;padding:2px 8px 2px 6px;font:13px var(--mono);background:var(--surface)}
+.chip .dot{width:10px;height:10px;border-radius:2px}
+.chip.pick{border-color:var(--ink);background:var(--ink);color:var(--surface)}
+.chip small{color:inherit;opacity:.7}
+.chip.addr{padding:2px 2px 2px 4px}
+.chip.addr input{width:84px}
+.chip.fr{min-width:30px;justify-content:center;padding:2px 8px}
+.chip.fr.last{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.qlbl{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+tr.hl td{background:var(--accent-soft)}
+/* the process-table column the current scheduler orders by (as in the CPU reviewer) */
+#ptable[data-sort=at] :is(th,td):nth-child(2){background:color-mix(in srgb,var(--v-at) 14%,transparent);border-bottom-color:color-mix(in srgb,var(--v-at) 45%,var(--line))}
+#ptable[data-sort=bt] :is(th,td):nth-child(3){background:color-mix(in srgb,var(--v-bt) 14%,transparent);border-bottom-color:color-mix(in srgb,var(--v-bt) 45%,var(--line))}
+#ptable[data-sort=pr] :is(th,td):nth-child(5){background:color-mix(in srgb,var(--v-pr) 14%,transparent);border-bottom-color:color-mix(in srgb,var(--v-pr) 45%,var(--line))}
+tr[data-x]{cursor:pointer}
+/* address bits: p | d and f | d */
+.bits{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.bwrap{display:grid;gap:2px;justify-items:center}
+.bgrp{display:inline-flex;border-radius:5px;padding:3px 4px;background:color-mix(in srgb,var(--c) 13%,transparent);color:var(--c);font:600 15px var(--mono);letter-spacing:0}
+.bgrp i{font-style:normal;width:.68em;text-align:center}
+.bcap{font:600 12px var(--body);letter-spacing:.04em;color:var(--muted)}
+.eq{display:grid;gap:6px;font-size:18px;font-weight:500}
+.eq .hint{font-size:13px;color:var(--muted);font-weight:400}
+.res-hit{color:var(--good);font-weight:600}
+.res-trap{color:var(--bad);font-weight:600}
+.params td:nth-child(2){white-space:normal;min-width:16em}
+.params td.work{white-space:normal;color:var(--muted);font-size:16px;min-width:16em}
+.hide-work .work{visibility:hidden}
+/* Gantt (single CPU) */
+.gantt-wrap{overflow-x:auto}
+.gantt{min-width:520px;position:relative;padding:0 24px 26px}
+.arrivals{position:relative;height:30px}
+.arr{position:absolute;transform:translateX(-50%);font:600 11px var(--mono);color:var(--muted);text-align:center;line-height:1.1}
+.arr::after{content:"";display:block;margin:2px auto 0;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--c)}
+.bar{position:relative;height:46px;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--u) - 1px),var(--line) calc(var(--u) - 1px) var(--u));border-radius:5px;border:1px solid var(--line)}
+.seg{position:absolute;top:0;bottom:0;display:grid;place-items:center;background:var(--c);color:var(--on-p);font:600 13px var(--mono);border-right:2px solid var(--surface);border-radius:4px;cursor:pointer}
+.seg.idle{background:var(--idle);color:var(--muted);font-weight:400}
+.seg.now{box-shadow:inset 0 -2px 0 var(--on-p)}
+.seg.idle.now{box-shadow:inset 0 -2px 0 var(--ink)}
+.cursor{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px solid var(--accent);pointer-events:none;z-index:2}
+.tick{position:absolute;top:100%;transform:translateX(-50%);margin-top:4px;font:12px var(--mono);color:var(--ink)}
+.step-note{font-size:15px;min-height:2.6em}
+.step-note b{font-family:var(--mono)}
+/* memory map, laid out like the exam's two-column table */
+.mmap td.own{background:var(--c);color:var(--on-p)}
+.mmap td.own .dot{display:none}
+.mmap td.free{color:var(--muted)}
+.mmap td:nth-child(3),.mmap th:nth-child(3){border-left:1px solid var(--line)}
+.viz-grid{display:flex;flex-wrap:wrap;gap:16px;align-items:start}
+.viz-grid>div{display:grid;gap:8px;min-width:0}
+.viz-grid>.queues{flex:1 1 260px}
+/* practice */
+#practice{display:inline-flex;align-items:center;gap:8px}
+#practice .box{width:14px;height:14px;border:1.5px solid var(--muted);border-radius:3px}
+#practice[aria-pressed=true] .box{background:var(--accent);border-color:var(--accent)}
+.practice input,.practice select{width:100px}
+.practice input.wide{width:130px}
+input.ok,select.ok{border-color:var(--good);background:var(--good-soft)}
+input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
+.fix{display:block;font:600 12px var(--mono);color:var(--good);margin-top:2px}
+.score{font:600 14px var(--mono)}
+.sum{display:grid;gap:8px}
+.sum>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sum>div>span:first-child{font-weight:500}
+.calc td input[type=number]{width:72px}
+@media (max-width:1100px){.panel{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.panel{padding:12px}th,td{padding-inline:6px}.gloss{grid-template-columns:minmax(0,1fr)}.spec>span:first-child{min-width:100%}}
+</style>
+
+<main>
+  <header class="top">
+    <h1>CSOPESY: Memory Management Reviewer</h1>
+    <nav><a href="https://aq7zo.github.io/CSOPESY-finals-mock-exam/CSOPESY-mock-finals-exam.html">Mock exam</a><a href="https://aq7zo.github.io/csopesy-cpu-scheduling-reviewer/">CPU scheduling</a></nav>
+    <button id="theme" type="button" class="icon-btn" aria-label="Switch to dark mode" title="Switch to dark mode"></button>
+  </header>
+
+  <section class="panel">
+    <h2>Terms and abbreviations</h2>
+    <div class="algo-abbr"><span><b>LAS</b> Logical Address Space</span><span><b>PAS</b> Physical Address Space (physical memory)</span><span><b>LA</b> Logical Address</span><span><b>PA</b> Physical Address</span><span><b>KB / MB / GB</b> 2<sup>10</sup> / 2<sup>20</sup> / 2<sup>30</sup> bytes</span><span><b>SRTF</b> Shortest Remaining Time First (preemptive SJF)</span></div>
+    <dl class="gloss">
+      <div><dt>Page / Frame</dt><dd>Logical memory is cut into fixed-size pages, physical memory into frames of the same size. Any page can go into any free frame.</dd></div>
+      <div><dt><span class="v v-at">p</span> (Page number)</dt><dd>The high bits of a logical address. It indexes the page table.<span class="gf">bits = log₂(LAS ÷ page size)</span></dd></div>
+      <div><dt><span class="v v-bt">d</span> (Page offset)</dt><dd>The low bits of an address: where inside the page. It is copied unchanged into the physical address.<span class="gf">bits = log₂(page size)</span></dd></div>
+      <div><dt><span class="v v-ct">f</span> (Frame number)</dt><dd>Which frame holds the page. Replaces p to make the physical address.<span class="gf">bits = log₂(PAS ÷ frame size)</span></dd></div>
+      <div><dt>Page table</dt><dd>One entry per page: the frame number and a valid/invalid bit.</dd></div>
+      <div><dt>Valid / invalid bit</dt><dd><b>V</b>: the page is in memory, so the access is a hit. <b>I</b>: it isn't (or isn't part of the process), so the hardware traps to the OS: a page fault.</dd></div>
+      <div><dt>Free-frame list</dt><dd>The frames nobody owns, kept as a queue. Allocation takes frames from the front; freed frames join the back.</dd></div>
+      <div><dt>Swapping</dt><dd>Moving a process out to the backing store (disk) to free its frames, and back in later.</dd></div>
+      <div><dt>Equal / proportional allocation</dt><dd>Equal: m frames split evenly, m ÷ n each. Proportional: by size, aᵢ = (sᵢ ÷ S) × m.</dd></div>
+      <div><dt>Local vs global replacement</dt><dd>Local: a process replaces only its own pages, so its frame count stays fixed. Global: it may take a frame from any process.</dd></div>
+      <div><dt>Time slice t</dt><dd>The 1 ms interval from t to t + 1. "The memory map by time slice 8" is the state while the CPU runs from 8 to 9.</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel algo-card" style="grid-column:auto;justify-self:center"><div class="tabs" role="tablist" id="modes"></div></section>
+
+  <div class="algo-row" id="sched-row">
+    <section class="panel algo-card"><div class="tabs" role="tablist" id="tabs"></div></section>
+    <section class="panel qcard" id="qfield"><span class="row" style="gap:6px">Quantum <span class="stepper"><button type="button" data-step="-1" aria-label="Shorter quantum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><input type="number" id="quantum" min="1" aria-label="Quantum in ms"><button type="button" data-step="1" aria-label="Longer quantum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></span> ms</span></section>
+  </div>
+
+  <section class="panel"><div class="how" id="how"></div></section>
+
+  <div class="row" style="justify-content:center"><button id="practice" type="button" aria-pressed="false"><span class="box" aria-hidden="true"></span>Practice mode</button></div>
+
+  <!-- ===================== paging ===================== -->
+  <div id="paging-view" class="split">
+      <section class="panel side">
+        <h2>System specifications</h2>
+        <div class="row" style="gap:6px"><button id="pg-rand" type="button" class="ghost">Randomize</button><button id="pg-reset" type="button" class="ghost">Reset to exam data</button></div>
+        <div id="specs" style="display:grid;gap:8px"></div>
+        <p class="err" id="pg-err" hidden></p>
+        <div class="row between"><h3>Page table</h3><button id="pg-add" type="button">Add page</button></div>
+        <div class="scroll"><table id="pt"></table></div>
+        <div class="row between"><h3>Logical addresses to translate</h3><button id="la-add" type="button">Add address</button></div>
+        <div class="addrs" id="addrs"></div>
+      </section>
+    <div class="col">
+      <section class="panel" id="trpanel">
+        <h2>Translation, step by step</h2>
+        <div id="tr" class="eq"></div>
+        <div class="row">
+          <button id="t-first" type="button" aria-label="First address"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/></svg></button>
+          <button id="t-prev" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Prev</button>
+          <button id="t-next" type="button" class="primary">Next<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+          <button id="t-last" type="button" aria-label="Last address"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></svg></button>
+        </div>
+      </section>
+    <section class="panel">
+      <h2>Part 1: Parameter calculations</h2>
+      <div class="scroll"><table class="params" id="params"></table></div>
+    </section>
+    <section class="panel">
+      <h2>Part 2: Logical to physical address translation</h2>
+      <p class="formula">Decimal answers. Invalid frame: <b>I</b>. Invalid physical address: <b>N/A</b>. Result: <b>Hit</b> or <b>Trap</b>. Click a row to step through it.</p>
+      <div class="scroll"><table id="xtable"></table></div>
+    </section>
+    </div>
+  </div>
+
+  <!-- ===================== frame allocation ===================== -->
+  <div id="frames-view" class="split">
+    <div class="col side">
+      <section class="panel">
+        <div class="row between"><h2>Memory and processes</h2>
+          <div class="row"><button id="fa-add" type="button">Add process</button><button id="fa-rand" type="button" class="ghost">Randomize</button><button id="fa-reset" type="button" class="ghost">Reset to exam data</button></div></div>
+        <label class="spec"><span>Frames in memory</span><input type="number" id="nframes" min="1" max="64" aria-label="Number of frames"></label>
+        <label style="display:grid;gap:4px"><span class="label">Free-frame list, front to back</span><input type="text" id="freelist" spellcheck="false" aria-label="Free-frame list, front to back"></label>
+        <p class="err" id="fa-err" hidden></p>
+        <div class="scroll"><table id="ptable"></table></div>
+        <p class="formula fit" id="sortnote"></p>
+      </section>
+      <section class="panel">
+        <h2>Frame allocation calculator</h2>
+        <p class="formula fit">Equal and proportional allocation of m frames among n processes (Virtual Memory, slide 26).</p>
+        <div class="row"><label class="row" style="gap:6px">Frames m <input type="number" id="c-m" min="1" value="62"></label><label class="row" style="gap:6px;flex:1 1 220px">Process sizes (pages) <input type="text" id="c-s" value="10, 127" spellcheck="false" style="flex:1"></label></div>
+        <div class="scroll"><table class="calc" id="calc"></table></div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="panel" id="viz">
+        <h2>Step by step</h2>
+        <div class="gantt-wrap"><div class="gantt" id="gantt"></div></div>
+        <div class="row"><span class="qlbl" id="tlabel"></span><input type="range" id="tslice" min="0" value="0" aria-label="Time slice"></div>
+        <div class="viz-grid">
+          <div><span class="qlbl">Memory map</span><div class="scroll"><table class="mmap" id="mmap"></table></div></div>
+          <div class="queues">
+            <span class="qlbl">Free-frame list (front → back)</span><div class="chips" id="fq"></div>
+            <span class="qlbl">Waiting for memory (first → last)</span><div class="chips" id="mq"></div>
+            <span class="qlbl">Ready for the CPU</span><div class="chips" id="rq"></div>
+          </div>
+        </div>
+        <p class="step-note" id="note"></p>
+        <div class="row">
+          <button id="first" type="button" aria-label="First step"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/></svg></button>
+          <button id="prev" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Prev</button>
+          <button id="next" type="button" class="primary">Next<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+          <button id="last" type="button" aria-label="Last step"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></svg></button>
+          <button id="play" type="button">Play</button>
+        </div>
+      </section>
+    <section class="panel">
+      <h2>Answers</h2>
+      <div class="scroll"><table id="fatable"></table></div>
+      <div class="sum" id="fasum"></div>
+      <div class="row"><h3>Memory map by time slice</h3><input type="number" id="aslice" min="0" aria-label="Time slice for the memory map"></div>
+      <div class="scroll"><table class="mmap" id="amap"></table></div>
+    </section>
+    </div>
+  </div>
+
+  <div class="row" id="pbar" hidden style="justify-content:center">
+    <button id="check" type="button" class="primary">Check answers</button>
+    <button id="clear" type="button">Clear</button>
+    <span class="score" id="score"></span>
+  </div>
+<footer class="credit">Made by <a href="https://github.com/aq7zo" target="_blank" rel="noopener">Enzo Campo</a></footer>
+</main>
+
+<script>
+const ICON=d=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`,IC={x:ICON(`<path d="M18 6 6 18M6 6l12 12"/>`)};
+
+/* ---------- simulation ---------- */
+const UNITS={B:1,KB:1024,MB:1024**2,GB:1024**3};
+// the three exam sets, also used by sim.test.js
+const EXAMS={
+  paging:{las:[128,"MB"],pas:[512,"MB"],page:[2,"KB"],
+    table:[[8,1],[20,1],[12,1],[11,1],[15,1],[9,0],[4,1],[1,1]].map(([f,v])=>({f,v:!!v})),addrs:[4100,10245,2048,14340]},
+  swap:{frames:8,free:[2,3,7,6,0,1,4,5],slice:12,procs:[[0,8],[3,4],[7,11],[9,8],[11,3]]},
+  wait:{frames:14,free:[7,8,9,2,3,4,5,10,11,0,1,6,12,13],slice:8,procs:[[0,11],[1,6],[2,7],[3,2],[4,4]]}
+};
+const mkProcs=list=>list.map(([at,bt],i)=>({id:"P"+(i+1),at,bt,pages:4,pr:i+1}));
+const log2=x=>{const k=Math.log2(x);return x>0&&Number.isInteger(k)?k:null};
+
+/* paging: every size in bytes; table[P] = {f, v}. P = LA div page, d = LA mod page, PA = F*page + d */
+function paging({las,pas,page,table,addrs}){
+  const d=log2(page),lb=log2(las),pb=log2(pas),err=[];
+  if(lb===null)err.push("The logical address space must be a power of two.");
+  if(pb===null)err.push("Physical memory must be a power of two.");
+  if(d===null)err.push("The page size must be a power of two.");
+  if(!err.length&&(page>las||page>pas))err.push("The page size can't be larger than the address spaces.");
+  if(err.length)return{err};
+  const pages=las/page,frames=pas/page;
+  const rows=addrs.map(la=>{
+    const P=Math.floor(la/page),off=la%page,e=table[P],trap=why=>({la,P,d:off,F:"I",PA:"N/A",res:"Trap",why});
+    if(la>=las)return trap("out");
+    if(!e)return trap("missing");
+    if(!e.v)return trap("invalid");
+    if(e.f>=frames)return trap("badframe");
+    return{la,P,d:off,F:e.f,PA:e.f*page+off,res:"Hit",why:"hit"};
+  });
+  return{d,lb,pb,pages,frames,p:lb-d,f:pb-d,rows};
+}
+
+/* Frame allocation with CPU scheduling, ticked 1 ms at a time on one CPU.
+   Order of events at every t (worked out from the exam keys):
+   1. a finished process returns its frames to the BACK of the free-frame list, in the order it got them
+   2. new arrivals join the back of the memory queue (FIFO); while its head fits, it takes frames from the FRONT
+   3. the scheduler picks. wait mode: only processes in memory can run.
+      swap mode: any arrived process can be picked; if it is not in memory, the oldest waiting process in memory
+      (waiting longest without the CPU, then earlier arrival) is swapped out until the pick fits.
+      The swapped-out process rejoins the back of the memory queue.
+   Ties follow the CPU reviewer: earlier arrival, then lower process number; RR re-queues after new arrivals. */
+const CMP={fcfs:(a,b)=>a.at-b.at||a.i-b.i,sjf:(a,b)=>a.bt-b.bt||a.at-b.at||a.i-b.i,prio:(a,b)=>a.pr-b.pr||a.at-b.at||a.i-b.i};
+function allocate(ps,{free,swap,algo,q=2}){
+  const P=ps.map((p,i)=>({...p,i,rem:p.bt,first:null,ct:null,runs:[],fr:null,loads:[],swaps:[],since:p.at})),n=P.length,steps=[];
+  const F=[...free],memQ=[],Q=[];let cur=null,used=0,done=0;
+  if(!n)return{P,steps,free:F,last:null,end:0};
+  const B=p=>`<b>${p.id}</b>`,L=a=>`[${a.join(", ")}]`;
+  const limit=Math.max(...P.map(p=>p.at))+P.reduce((a,p)=>a+p.bt,0)+1;
+  const load=(p,t,notes)=>{p.fr=F.splice(0,p.pages);p.loads.push({t,frames:p.fr});memQ.splice(memQ.indexOf(p),1);
+    notes.push(`${B(p)} ${p.swaps.length?"is swapped back in":"is loaded"} into frames ${L(p.fr)}, taken from the front of the free-frame list.`)};
+  const release=p=>{const fr=p.fr;F.push(...fr);p.fr=null;return fr};
+  const admit=(t,notes)=>{while(memQ.length&&F.length>=memQ[0].pages)load(memQ[0],t,notes)};
+  const why={fcfs:p=>`it arrived first (AT ${p.at})`,sjf:p=>`it has the shortest burst (BT ${p.bt})`,prio:p=>`it has the highest priority (Pr ${p.pr})`,
+    srtf:p=>`it has the least remaining time (${p.rem} ms)`,rr:()=>"it is at the front of the ready queue"}[algo];
+  for(let t=0;;t++){
+    if(t>limit)throw new Error("simulation did not finish");
+    const notes=[];
+    if(cur&&!cur.rem){notes.push(`${B(cur)} finishes: CT = ${t}. Its frames ${L(release(cur))} go to the back of the free-frame list.`);cur=null}
+    const arrived=P.filter(p=>p.at===t);
+    arrived.forEach(p=>{memQ.push(p);if(algo==="rr")Q.push(p)});
+    if(algo==="rr"&&cur&&used===q){notes.push(`${B(cur)} used up its ${q} ms quantum and goes to the back of the ready queue.`);cur.since=t;Q.push(cur);cur=null}
+    const freeBefore=F.length;admit(t,notes);
+    arrived.filter(p=>!p.fr).forEach(p=>notes.push(`${B(p)} arrives and needs ${p.pages} frames, but ${memQ[0]===p?`only ${F.length} ${F.length===1?"is":"are"} free`:"others are already waiting for memory"}, so it waits for memory.`));
+    arrived.filter(p=>p.fr&&!notes.some(x=>x.startsWith(`<b>${p.id}</b> arrives`))).forEach(p=>notes.unshift(`${B(p)} arrives.`));
+    if(done===n){if(notes.length)steps[steps.length-1].note+=` At t = ${t}: `+notes.join(" ");break}
+    const ready=P.filter(p=>p.at<=t&&p.rem>0),ok=p=>swap||p.fr;
+    let pick=null;
+    if(algo==="rr"){if(cur)pick=cur;else{const k=Q.findIndex(ok);if(k>=0)pick=Q.splice(k,1)[0]}}
+    else if(algo==="srtf")pick=ready.filter(ok).sort((a,b)=>a.rem-b.rem||(a===cur?-1:b===cur?1:0)||a.at-b.at||a.i-b.i)[0]||null;
+    else pick=cur||ready.filter(ok).sort(CMP[algo])[0]||null;
+    if(pick!==cur&&cur){notes.push(`${B(pick)} (${pick.rem} left) is shorter than ${cur.id} (${cur.rem} left), so it <b>preempts</b> ${cur.id}.`);cur.since=t}
+    if(pick&&!pick.fr){
+      while(F.length<pick.pages){
+        const v=P.filter(x=>x.fr&&x!==pick).sort((a,b)=>a.since-b.since||a.at-b.at||a.i-b.i)[0];if(!v)break;
+        const fr=release(v);v.swaps.push(t);memQ.push(v);
+        notes.push(`The CPU wants ${B(pick)}, which is not in memory, and only ${F.length-fr.length} ${F.length-fr.length===1?"frame is":"frames are"} free. The oldest waiting process in memory, ${B(v)} (waiting since t = ${v.since}), is <b>swapped out</b>: frames ${L(fr)} go to the back of the free-frame list.`);
+      }
+      load(pick,t,notes);admit(t,notes);
+    }
+    if(pick&&pick!==cur){used=0;const c=ready.filter(ok);
+      notes.push(`${B(pick)} gets the CPU `+(c.length>1?`because ${why(pick)}.`:`as the only process that can run.`));
+      if(!swap&&algo!=="rr"){const best=[...ready].sort(algo==="srtf"?(a,b)=>a.rem-b.rem||a.at-b.at||a.i-b.i:CMP[algo])[0];
+        if(best&&!best.fr)notes.push(`${B(best)} would go first, but it is not in memory yet, so it can't run.`)}}
+    cur=pick;
+    const held={};P.forEach(p=>{if(p.fr)held[p.id]=[...p.fr]});
+    const sig=(cur?cur.id:"")+"|"+F.join()+"|"+memQ.map(x=>x.id).join(),last=steps[steps.length-1];
+    if(last&&!notes.length&&last.sig===sig)last.e=t+1;
+    else steps.push({s:t,e:t+1,p:cur?cur.id:null,i:cur?cur.i:0,sig,held,free:[...F],memQ:memQ.map(x=>x.id),
+      ready:ready.map(p=>({id:p.id,i:p.i,rem:p.rem,res:!!p.fr,out:p.swaps.length>0,run:p===cur})),
+      note:`t = ${t}: `+(notes.length?notes.join(" ")+" ":"")+(cur?`${B(cur)} runs (${cur.rem} ms left).`:"Nothing in memory can run, so the CPU sits <b>idle</b>.")});
+    if(cur){if(cur.first===null)cur.first=t;const r=cur.runs[cur.runs.length-1];if(r&&r[1]===t)r[1]=t+1;else cur.runs.push([t,t+1]);
+      cur.rem--;used++;if(!cur.rem){cur.ct=t+1;done++}}
+  }
+  const end=steps[steps.length-1].e,lastP=P.reduce((a,b)=>b.ct>a.ct?b:a);
+  return{P,steps,free:F,last:lastP.id,end};
+}
+// who owns each frame during time slice t: process id, "Free", or null for a frame the OS never offered
+function mapAt(res,frames,t){
+  const s=res.steps.find(x=>x.s<=t&&t<x.e),held=s?s.held:{},free=s?s.free:res.free;
+  const m=Array(frames).fill(null);free.forEach(f=>{if(f<frames)m[f]="Free"});
+  for(const id in held)held[id].forEach(f=>m[f]=id);
+  return m;
+}
+// slide 26: equal (m / n each) and proportional (a_i = s_i / S * m) allocation
+function split(m,sizes){
+  const n=sizes.length,S=sizes.reduce((a,b)=>a+b,0),eq=Math.floor(m/n);
+  return{S,eq,eqLeft:m-eq*n,rows:sizes.map(s=>({s,exact:s/S*m,floor:Math.floor(s/S*m)}))};
+}
+
+/* ---------- render ---------- */
+const $=id=>document.getElementById(id);
+const col=i=>`var(--p${i%8+1})`;
+const pid=(id,i)=>`<span class="pid"><span class="dot" style="--c:${col(i)}"></span>${id}</span>`;
+const num=x=>typeof x==="number"?x.toLocaleString("en-US"):x;
+const V=(k,t)=>`<span class="v v-${k}">${t}</span>`;
+const pow=k=>`2<sup>${k}</sup>`;
+const L=a=>`[${a.join(", ")}]`;
+const clone=x=>JSON.parse(JSON.stringify(x));
+const ALGOS={
+  fcfs:{name:"FCFS",full:"First-Come, First-Served",how:"The process that arrived first runs to completion.",rule:"Ties on arrival go to the lower process number."},
+  sjf:{name:"SJF",full:"Non-Preemptive Shortest Job First",how:"When the CPU is free, the shortest burst runs to completion.",rule:"Ties on burst time go to the earlier arrival."},
+  prio:{name:"NP Priority",full:"Non-Preemptive Priority",how:"When the CPU is free, the lowest priority number (1 = highest) runs to completion.",rule:"Ties on priority go to the earlier arrival."},
+  srtf:{name:"SRTF",full:"Preemptive SJF (Shortest Remaining Time First)",how:"At every arrival or finish, the least remaining time runs. A shorter process preempts the running one.",rule:"Ties on remaining time: the running process keeps the CPU, otherwise earlier arrival wins."},
+  rr:{name:"Round Robin",full:"Round Robin",how:"Processes take turns from a FIFO ready queue, at most one quantum each.",rule:"New arrivals join the queue before the process whose quantum ran out."}
+};
+const MODES={paging:"Paging",wait:"Wait for frames",swap:"Swap when full"};
+let mode="paging",algo="srtf",q=2,practice=false,checked=false;
+try{const m=localStorage.getItem("mem-mode");if(MODES[m])mode=m;const a=localStorage.getItem("mem-algo");if(ALGOS[a])algo=a}catch(e){}
+const pgData=()=>clone(EXAMS.paging);
+const faData=k=>({frames:EXAMS[k].frames,free:[...EXAMS[k].free],slice:EXAMS[k].slice,procs:mkProcs(EXAMS[k].procs)});
+let pg=pgData(),fa={wait:faData("wait"),swap:faData("swap")};
+const D=()=>fa[mode];
+
+function renderModes(){
+  const btn=k=>`<button role="tab" type="button" aria-selected="${k===mode}" data-mode="${k}">${MODES[k]}</button>`;
+  const group=(label,keys)=>`<div class="tgroup" role="group" aria-label="${label}"><span class="tlabel">${label}</span><span class="bracket" aria-hidden="true"></span><div class="tbtns">${keys.map(btn).join("")}</div></div>`;
+  $("modes").innerHTML=group("Main memory",["paging"])+group("Frame allocation",["wait","swap"]);
+  const fr=mode!=="paging";
+  $("paging-view").hidden=fr;$("frames-view").hidden=!fr;$("sched-row").hidden=!fr;
+  const tb=k=>`<button role="tab" type="button" aria-selected="${k===algo}" data-algo="${k}">${ALGOS[k].name}</button>`;
+  const tg=(label,keys)=>`<div class="tgroup" role="group" aria-label="${label}"><span class="tlabel">${label}</span><span class="bracket" aria-hidden="true"></span><div class="tbtns">${keys.map(tb).join("")}</div></div>`;
+  $("tabs").innerHTML=tg("Non-preemptive",["fcfs","sjf","prio"])+tg("Preemptive",["srtf","rr"]);
+  $("qfield").hidden=algo!=="rr";$("quantum").value=q;
+  $("qfield").querySelectorAll(".stepper").forEach(s=>{const i=s.querySelector("input"),[dn]=s.querySelectorAll("button");dn.disabled=+i.value<=1});
+  renderHow();
+}
+function renderHow(){
+  const a=ALGOS[algo];let title,steps,rule;
+  if(mode==="paging"){
+    title="Paging: parameters and address translation";
+    steps=[`Write every size as a power of two: 1 KB = ${pow(10)}, 1 MB = ${pow(20)}, 1 GB = ${pow(30)} bytes. So 128 MB = ${pow(7)} × ${pow(20)} = ${pow(27)}.`,
+      `${V("bt","d")} = log₂(page size). Pages = LAS ÷ page size, and ${V("at","p")} = log₂(pages), which is LAS bits − ${V("bt","d")}.`,
+      `Frames = PAS ÷ frame size, and ${V("ct","f")} = PAS bits − ${V("bt","d")}.`,
+      `For each logical address: ${V("at","P")} = LA ÷ page size (whole part), ${V("bt","d")} = LA mod page size.`,
+      `Look up page ${V("at","P")}. Bit V: PA = ${V("ct","F")} × page size + ${V("bt","d")}, a <b>Hit</b>. Bit I (or no such page): page fault, a <b>Trap</b>, with F = I and PA = N/A.`];
+    rule="The frame number replaces the page number. The offset is copied across unchanged.";
+  }else{
+    title=`Frame allocation: ${mode==="wait"?"processes wait for frames":"swap out the oldest waiting process"}, ${a.full}${algo==="rr"?` (q = ${q} ms)`:""}`;
+    steps=["When a process arrives, it takes as many frames as it has pages from the <b>front</b> of the free-frame list.",
+      mode==="wait"?"If there aren't enough free frames, it waits in a first-come, first-served memory queue. It can't run until it is loaded."
+        :"If there aren't enough free frames, it waits for memory, but it can still be picked by the CPU scheduler.",
+      mode==="wait"?`CPU scheduling (${a.name}) only considers processes that are in memory. ${a.how}`
+        :`CPU scheduling (${a.name}) considers every arrived process. ${a.how} If it picks a process that isn't in memory, the <b>oldest waiting process in memory</b> (the one that has waited longest without the CPU) is swapped out, and its frames go to the picked process.`,
+      "When a process finishes (or is swapped out), its frames go to the <b>back</b> of the free-frame list in the order it held them. The first process waiting for memory is loaded as soon as it fits."];
+    rule=`At the same moment t: finished processes free their frames first, then waiting processes are loaded (oldest first), then the CPU is scheduled.${mode==="swap"?" A swap only happens when the CPU needs a process that isn't in memory.":""} ${a.rule}`;
+  }
+  $("how").innerHTML=`<div><span class="label">How to answer</span><h2 style="margin:4px 0 6px">${title}</h2><ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol><div class="rule" style="margin-top:10px"><b>Rules:</b> ${rule}</div></div>`;
+}
+
+/* ---------- paging view ---------- */
+let pres=null,tstep=0;
+const bytes=([v,u])=>v*UNITS[u];
+function renderSpecs(){
+  const spec=(k,label)=>`<label class="spec"><span>${label}</span><input type="number" min="1" data-spec="${k}" value="${pg[k][0]}" aria-label="${label} value"><select data-unit="${k}" aria-label="${label} unit">${Object.keys(UNITS).map(u=>`<option${u===pg[k][1]?" selected":""}>${u}</option>`).join("")}</select><span class="formula" id="pow-${k}"></span></label>`;
+  $("specs").innerHTML=spec("las","Logical address space")+spec("pas","Physical memory")+spec("page","Page (and frame) size");
+  $("pt").innerHTML=`<thead><tr><th class="num">${V("at","Page (P)")}</th><th class="num">${V("ct","Frame (F)")}</th><th class="num">Valid bit</th><th></th></tr></thead><tbody>`+
+    pg.table.map((e,i)=>`<tr data-pg="${i}"><td class="num">${i}</td><td class="num"><input type="number" min="0" data-f="${i}" value="${e.f}" aria-label="Frame for page ${i}"></td><td class="num"><select data-v="${i}" aria-label="Valid bit for page ${i}"><option value="1"${e.v?" selected":""}>V</option><option value="0"${e.v?"":" selected"}>I</option></select></td><td>${pg.table.length>1&&i===pg.table.length-1?`<button class="ghost" type="button" data-delpg aria-label="Remove page ${i}">${IC.x}</button>`:""}</td></tr>`).join("")+"</tbody>";
+  $("addrs").innerHTML=pg.addrs.map((a,i)=>`<span class="chip addr"><input type="number" min="0" data-la="${i}" value="${a}" aria-label="Logical address ${i+1}">${pg.addrs.length>1?`<button class="ghost" type="button" data-della="${i}" aria-label="Remove address ${i+1}">${IC.x}</button>`:""}</span>`).join("");
+}
+function recomputePaging(){
+  pres=paging({las:bytes(pg.las),pas:bytes(pg.pas),page:bytes(pg.page),table:pg.table,addrs:pg.addrs});
+  ["las","pas","page"].forEach(k=>{const b=bytes(pg[k]),l=log2(b);$("pow-"+k).innerHTML=l===null?`${num(b)} B is not a power of two`:`= ${pow(l)} bytes`});
+  $("pg-err").hidden=!pres.err;$("pg-err").textContent=pres.err?pres.err.join(" "):"";
+  tstep=Math.max(0,Math.min(tstep,pg.addrs.length-1));
+  renderParams();renderX();renderTrans();
+}
+function renderParams(){
+  const r=pres;if(r.err){$("params").innerHTML="";return}
+  const page=bytes(pg.page);
+  const Q=[
+    ["How many bits are required for the page offset (d)?",r.d,`Page size = ${num(page)} B = ${pow(r.d)} B, so ${V("bt","d")} = <b>${r.d}</b> bits.`],
+    ["How many total pages are in the logical address space?",r.pages,`LAS ÷ page size = ${pow(r.lb)} ÷ ${pow(r.d)} = ${pow(r.p)} = <b>${num(r.pages)}</b> pages.`],
+    ["How many bits are required for the page number (p)?",r.p,`${num(r.pages)} pages = ${pow(r.p)}, so ${V("at","p")} = <b>${r.p}</b> bits. Check: ${r.lb} LAS bits − ${r.d} offset bits.`],
+    ["How many total frames are in physical memory?",r.frames,`PAS ÷ frame size = ${pow(r.pb)} ÷ ${pow(r.d)} = ${pow(r.f)} = <b>${num(r.frames)}</b> frames.`],
+    ["How many bits are required for the frame number (f)?",r.f,`${num(r.frames)} frames = ${pow(r.f)}, so ${V("ct","f")} = <b>${r.f}</b> bits. Check: ${r.pb} PAS bits − ${r.d} offset bits.`]];
+  $("params").innerHTML=`<thead><tr><th class="num">#</th><th>Question</th><th class="num">Answer</th><th>Working</th></tr></thead><tbody>`+
+    Q.map(([qq,a,w],k)=>`<tr><td class="num">${k+1}</td><td>${qq}</td>${practice?`<td class="num practice"><input type="text" data-ans="${a}" data-kind="num" aria-label="Answer ${k+1}"></td>`:`<td class="num"><b>${num(a)}</b></td>`}<td class="work">${w}</td></tr>`).join("")+"</tbody>";
+}
+function renderX(){
+  const r=pres;if(r.err){$("xtable").innerHTML="";return}
+  const cell=(v,kind,lbl)=>practice?`<td class="num practice"><input type="text" data-ans="${v}" data-kind="${kind}" aria-label="${lbl}"></td>`:`<td class="num">${kind==="num"?v:v==="Hit"?`<span class="res-hit">Hit</span>`:v==="Trap"?`<span class="res-trap">Trap</span>`:v}</td>`;
+  $("xtable").innerHTML=`<thead><tr><th class="num">Logical address (LA)</th><th class="num">${V("at","Page (P)")}</th><th class="num">${V("bt","Offset (d)")}</th><th class="num">${V("ct","Frame (F)")}</th><th class="num">Physical address (PA)</th><th class="num">Result</th></tr></thead><tbody>`+
+    r.rows.map((x,k)=>`<tr data-x="${k}"${!practice&&k===tstep?' class="hl"':""}><td class="num">${num(x.la)}</td>${cell(x.P,"num",`LA ${x.la} page`)}${cell(x.d,"num",`LA ${x.la} offset`)}${cell(x.F,x.F==="I"?"text":"num",`LA ${x.la} frame`)}${cell(x.PA,x.PA==="N/A"?"text":"num",`LA ${x.la} physical address`)}${cell(x.res,"text",`LA ${x.la} result`)}</tr>`).join("")+"</tbody>";
+}
+const bitRow=(x,hb,lb,kh,kl,nh,nl)=>{
+  const g=(v,w,k,nm)=>`<span class="bwrap"><span class="bgrp v-${k}">${[...v.toString(2).padStart(w,"0")].map(b=>`<i>${b}</i>`).join("")}</span><span class="bcap">${nm} · ${w} bits = ${num(v)}</span></span>`;
+  return `<div class="bits">${hb>0?g(Math.floor(x/2**lb),hb,kh,nh):""}${g(x%2**lb,lb,kl,nl)}</div>`};
+function renderTrans(){
+  const r=pres;
+  document.querySelectorAll("#pt tr[data-pg]").forEach(tr=>tr.classList.remove("hl"));
+  $("t-prev").disabled=$("t-first").disabled=tstep===0;$("t-next").disabled=$("t-last").disabled=!r.rows||tstep>=r.rows.length-1;
+  if(r.err||!r.rows.length){$("tr").innerHTML=`<p class="formula">Fix the specifications to see the translation.</p>`;return}
+  const x=r.rows[tstep],page=bytes(pg.page),las=bytes(pg.las),e=pg.table[x.P];
+  let h=`<span class="label">Address ${tstep+1} of ${r.rows.length}</span><div>LA = <b>${num(x.la)}</b></div>`;
+  if(x.why==="out")return $("tr").innerHTML=h+`<div class="res-trap">${num(x.la)} is outside the logical address space (0 to ${num(las-1)}), so the access traps.</div>`;
+  h+=bitRow(x.la,r.p,r.d,"at","bt","p","d");
+  h+=`<div>${V("at","P")} = ⌊${num(x.la)} ÷ ${num(page)}⌋ = ${V("at",x.P)} &nbsp; ${V("bt","d")} = ${num(x.la)} mod ${num(page)} = ${V("bt",x.d)}</div>`;
+  const row=document.querySelector(`#pt tr[data-pg="${x.P}"]`);if(row)row.classList.add("hl");
+  if(x.why==="missing")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} is not in the page table, so the access is invalid. F = I, PA = N/A.</div>`;
+  else if(x.why==="invalid")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P}'s entry is marked <b>I</b>: the page is not in memory, so the hardware raises a page fault. F = I, PA = N/A.</div><div class="hint">The frame number in an invalid entry (${e.f}) is never used.</div>`;
+  else if(x.why==="badframe")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} points at frame ${e.f}, but memory only has frames 0 to ${num(r.frames-1)}.</div>`;
+  else h+=`<div>Page ${V("at",x.P)} → frame ${V("ct",x.F)}, bit <b>V</b>: <span class="res-hit">Hit</span>.</div>
+    <div>PA = ${V("ct","F")} × page size + ${V("bt","d")} = ${x.F} × ${num(page)} + ${x.d} = <b>${num(x.PA)}</b></div>`+bitRow(x.PA,r.f,r.d,"ct","bt","f","d");
+  $("tr").innerHTML=h;
+}
+
+/* ---------- frame allocation view ---------- */
+let fres=null,fstep=0,ft=0,timer=null;
+function renderProcs(){
+  const d=D();$("nframes").value=d.frames;
+  if(document.activeElement!==$("freelist"))$("freelist").value=d.free.join(", ");
+  $("ptable").innerHTML=`<thead><tr><th>Process</th><th class="num">${V("at","Arrival")}</th><th class="num">${V("bt","Burst")}</th><th class="num">Pages</th>${algo==="prio"?`<th class="num">${V("pr","Priority")}</th>`:""}<th></th></tr></thead><tbody>`+
+    d.procs.map((p,i)=>`<tr><td>${pid(p.id,i)}</td>${["at","bt","pages",...algo==="prio"?["pr"]:[]].map(k=>`<td class="num"><input type="number" min="${k==="at"?0:1}" value="${p[k]}" data-i="${i}" data-k="${k}" aria-label="${p.id} ${k}"></td>`).join("")}<td>${d.procs.length>1?`<button class="ghost" type="button" data-del="${i}" aria-label="Remove ${p.id}">${IC.x}</button>`:""}</td></tr>`).join("")+"</tbody>";
+  $("fa-add").disabled=d.procs.length>=8;
+  const sk={fcfs:"at",sjf:"bt",prio:"pr",srtf:"bt",rr:"at"}[algo];$("ptable").dataset.sort=sk;
+  $("sortnote").innerHTML=`The highlighted column, ${V(sk,{at:"Arrival",bt:"Burst",pr:"Priority"}[sk])}, is what ${ALGOS[algo].name} uses to order the processes${algo==="srtf"?" (as remaining time)":algo==="rr"?" (queue order)":""}. Memory is always handed out in arrival order.`;
+}
+function recomputeFrames(){
+  const d=D(),errs=[];
+  if(!d.free.length)errs.push("The free-frame list is empty.");
+  if(new Set(d.free).size!==d.free.length)errs.push("A frame appears twice in the free-frame list.");
+  if(d.free.some(f=>f>=d.frames))errs.push(`Frames are numbered 0 to ${d.frames-1}.`);
+  d.procs.forEach(p=>{if(p.pages>d.free.length)errs.push(`${p.id} needs ${p.pages} frames, but only ${d.free.length} can ever be free.`)});
+  $("fa-err").hidden=!errs.length;$("fa-err").textContent=errs.join(" ");
+  fres=errs.length?null:allocate(d.procs,{free:d.free,swap:mode==="swap",algo,q});
+  fstep=fres?Math.min(fstep,fres.steps.length-1):0;ft=fres?Math.max(fres.steps[fstep].s,Math.min(ft,fres.steps[fstep].e-1)):0;
+  renderViz();renderAnswers();
+}
+const chipP=(id,i,small,cls="")=>`<span class="chip${cls}"><span class="dot" style="--c:${col(i)}"></span>${id}${small?` <small>${small}</small>`:""}</span>`;
+const idx=id=>D().procs.findIndex(p=>p.id===id);
+function mapTable(map,ask){
+  const h=Math.ceil(map.length/2),ids=D().procs.map(p=>p.id);
+  const cell=f=>{if(f>=map.length)return "<td></td><td></td>";const o=map[f],i=o&&o!=="Free"?idx(o):-1;
+    if(ask&&o!==null)return `<td class="num">${f}</td><td class="practice"><select data-ans="${o}" data-kind="text" aria-label="Frame ${f} allocated to"><option value=""></option>${ids.map(x=>`<option>${x}</option>`).join("")}<option>Free</option></select></td>`;
+    return `<td class="num">${f}</td><td class="${i>=0?"own":"free"}" style="--c:${i>=0?col(i):"none"}">${o===null?"(OS)":i>=0?pid(o,i):"Free"}</td>`};
+  return `<thead><tr><th class="num">Frame</th><th>Allocated to</th><th class="num">Frame</th><th>Allocated to</th></tr></thead><tbody>`+[...Array(h)].map((_,r)=>`<tr>${cell(r)}${cell(r+h)}</tr>`).join("")+"</tbody>";
+}
+function renderViz(){
+  if(!fres){["gantt","mmap","fq","mq","rq","note"].forEach(k=>$(k).innerHTML="");$("tlabel").textContent="";return}
+  const S=fres.steps,total=fres.end,pct=x=>x/total*100,cur=S[fstep],d=D();
+  const merged=[];S.slice(0,fstep+1).forEach((s,k)=>{const m=merged[merged.length-1];if(m&&m.p===s.p&&m.e===s.s){m.e=s.e}else merged.push({p:s.p,i:s.i,s:s.s,e:s.e,a:k})});
+  const ticks=new Set([0,...merged.map(m=>m.e)]),arr={};d.procs.forEach((p,i)=>(arr[p.at]??=[]).push({id:p.id,i}));
+  $("gantt").innerHTML=`<div class="arrivals">${Object.entries(arr).map(([t,l])=>`<span class="arr" style="left:${pct(+t)}%;--c:${col(l[0].i)}">${l.map(x=>x.id).join(" ")}</span>`).join("")}</div>`+
+    `<div class="bar" style="--u:${100/total}%">${merged.map((m,j)=>`<div class="seg${m.p?"":" idle"}${j===merged.length-1?" now":""}" role="button" tabindex="0" data-a="${m.a}" aria-label="${m.p||"idle"} ${m.s} to ${m.e} ms" style="left:${pct(m.s)}%;width:${pct(m.e-m.s)}%;--c:${m.p?col(m.i):"none"}">${m.e-m.s>1||m.p?m.p||"idle":""}</div>`).join("")}`+
+    `<span class="cursor" style="left:${pct(ft+.5)}%"></span>`+[...ticks].map(t=>`<span class="tick" style="left:${pct(t)}%">${t}</span>`).join("")+`</div>`;
+  $("tslice").max=total-1;$("tslice").value=ft;$("tlabel").textContent=`Time slice t = ${ft} (${ft}–${ft+1} ms)`;
+  $("mmap").innerHTML=mapTable(mapAt(fres,d.frames,ft),false);
+  $("fq").innerHTML=cur.free.length?cur.free.map((f,k)=>`<span class="chip fr${k===cur.free.length-1?" last":""}">${f}</span>`).join(""):`<span class="formula">empty, every frame is in use</span>`;
+  $("mq").innerHTML=cur.memQ.length?cur.memQ.map(id=>chipP(id,idx(id),fres.P[idx(id)].loads.length?"swapped out":"")).join(""):`<span class="formula">nobody</span>`;
+  $("rq").innerHTML=cur.ready.length?cur.ready.map(p=>chipP(p.id,p.i,`${p.rem} ms${p.run?", running":p.res?"":p.out?", swapped out":", not in memory"}`,p.run?" pick":"")).join(""):`<span class="formula">empty</span>`;
+  $("note").innerHTML=cur.note;
+  $("prev").disabled=$("first").disabled=fstep===0;$("next").disabled=$("last").disabled=fstep===S.length-1;
+}
+function renderAnswers(){
+  const d=D();
+  if(!fres){$("fatable").innerHTML=$("fasum").innerHTML=$("amap").innerHTML="";return}
+  const P=fres.P,fin=fres.free,lastFr=p=>p.loads[p.loads.length-1].frames;
+  const fr=p=>{const ls=p.loads.map(l=>L(l.frames));return [...new Set(ls)].join(" then ")};
+  $("fatable").innerHTML=practice
+    ?`<thead><tr><th>Process</th><th>Allocated frames [f1, f2, …]</th></tr></thead><tbody>`+P.map(p=>`<tr><td>${pid(p.id,p.i)}</td><td class="practice"><input type="text" class="wide" data-ans="${lastFr(p).join(",")}" data-show="${L(lastFr(p))}" data-kind="list" aria-label="${p.id} frames"></td></tr>`).join("")+"</tbody>"
+    :`<thead><tr><th>Process</th><th>Allocated frames</th><th class="num">Loaded at</th><th class="num">Swapped out at</th><th class="num">${V("st","Start")}</th><th class="num">${V("ct","CT")}</th></tr></thead><tbody>`+
+      P.map(p=>`<tr><td>${pid(p.id,p.i)}</td><td class="mono">${fr(p)}</td><td class="num">${p.loads.map(l=>l.t).join(", ")}</td><td class="num">${p.swaps.join(", ")||"–"}</td><td class="num">${p.first}</td><td class="num">${p.ct}</td></tr>`).join("")+"</tbody>";
+  const ask=(a,kind,lbl)=>`<span class="practice"><input type="text" data-ans="${a}" data-kind="${kind}" aria-label="${lbl}"></span>`;
+  $("fasum").innerHTML=`<div><span>Which process finishes last?</span>${practice?ask(fres.last,"text","Last process to finish"):`<b>${pid(fres.last,idx(fres.last))}</b> <span class="formula">CT = ${fres.end}</span>`}</div>`+
+    `<div><span>Last value of the free-frame list after every process finishes:</span>${practice?ask(fin[fin.length-1],"num","Last value of the free-frame list"):`<b>${fin[fin.length-1]}</b>`}</div>`+
+    (practice?"":`<div><span>Final free-frame list (front → back):</span><span class="chips">${fin.map((f,k)=>`<span class="chip fr${k===fin.length-1?" last":""}">${f}</span>`).join("")}</span></div>`);
+  $("aslice").max=fres.end-1;if($("aslice").value===""||+$("aslice").value>fres.end-1)$("aslice").value=Math.min(d.slice??0,fres.end-1);
+  renderAMap();
+}
+const renderAMap=()=>{if(fres)$("amap").innerHTML=mapTable(mapAt(fres,D().frames,+$("aslice").value||0),practice)};
+function calc(){
+  const m=+$("c-m").value,s=$("c-s").value.split(/[^0-9.]+/).filter(Boolean).map(Number);
+  if(!(m>0)||!s.length){$("calc").innerHTML="";return}
+  const r=split(m,s);
+  $("calc").innerHTML=`<thead><tr><th>Process</th><th class="num">Size sᵢ</th><th class="num">Equal</th><th class="wrap">Proportional sᵢ ÷ S × m</th><th class="num">Frames</th></tr></thead><tbody>`+
+    r.rows.map((x,k)=>`<tr><td>${pid("P"+(k+1),k)}</td><td class="num">${num(x.s)}</td><td class="num">${r.eq}</td><td class="mono wrap">${num(x.s)} ÷ ${num(r.S)} × ${m} <span style="white-space:nowrap">= ${+x.exact.toFixed(2)}</span></td><td class="num"><b>${x.floor}</b></td></tr>`).join("")+
+    `<tr><td colspan="5" class="formula wrap">S = ${num(r.S)}. Equal allocation leaves ${r.eqLeft} frame${r.eqLeft===1?"":"s"} over (a free-frame buffer). Proportional rounds down and leaves ${m-r.rows.reduce((a,x)=>a+x.floor,0)} over.</td></tr></tbody>`;
+}
+
+/* ---------- practice ---------- */
+const norm={num:s=>String(s).replace(/[\s,]/g,""),text:s=>String(s).trim().toLowerCase().replace(/\s+/g,""),list:s=>String(s).split(/[^0-9]+/).filter(Boolean).join(",")};
+function applyLock(){
+  const lock=practice&&!checked;
+  $("paging-view").classList.toggle("hide-work",lock);$("trpanel").hidden=lock;$("viz").hidden=lock;
+  $("pbar").hidden=!practice;
+}
+function renderAll(){
+  checked=false;$("score").textContent="";
+  renderModes();
+  if(mode==="paging"){renderSpecs();recomputePaging()}else{renderProcs();recomputeFrames()}
+  applyLock();
+}
+
+/* ---------- events ---------- */
+$("modes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b||b.dataset.mode===mode)return;mode=b.dataset.mode;fstep=ft=0;$("aslice").value="";
+  try{localStorage.setItem("mem-mode",mode)}catch(e){}stop();renderAll()});
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-algo]");if(!b||b.dataset.algo===algo)return;algo=b.dataset.algo;fstep=ft=0;
+  try{localStorage.setItem("mem-algo",algo)}catch(e){}stop();renderAll()});
+$("quantum").addEventListener("input",e=>{const v=parseInt(e.target.value,10);if(v>0){q=v;fstep=ft=0;renderModes();recomputeFrames()}});
+$("quantum").addEventListener("change",e=>e.target.value=q);
+$("qfield").addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(!b)return;const i=$("quantum"),v=(parseInt(i.value,10)||0)+ +b.dataset.step;if(v<1)return;i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}))});
+$("practice").onclick=e=>{practice=!practice;e.currentTarget.ariaPressed=practice;renderAll()};
+// paging editors
+$("specs").addEventListener("input",e=>{const t=e.target;
+  if(t.dataset.spec){const v=+t.value;if(v>0){pg[t.dataset.spec][0]=v;recomputePaging()}}
+  else if(t.dataset.unit){pg[t.dataset.unit][1]=t.value;recomputePaging()}});
+$("pt").addEventListener("input",e=>{const t=e.target;
+  if(t.dataset.f!==undefined){const v=parseInt(t.value,10);if(v>=0){pg.table[+t.dataset.f].f=v;recomputePaging()}}
+  else if(t.dataset.v!==undefined){pg.table[+t.dataset.v].v=t.value==="1";recomputePaging()}});
+$("pt").addEventListener("click",e=>{if(e.target.closest("[data-delpg]")){pg.table.pop();renderSpecs();recomputePaging()}});
+$("pg-add").onclick=()=>{pg.table.push({f:0,v:true});renderSpecs();recomputePaging()};
+$("addrs").addEventListener("input",e=>{const t=e.target;if(t.dataset.la===undefined)return;const v=parseInt(t.value,10);if(v>=0){pg.addrs[+t.dataset.la]=v;recomputePaging()}});
+$("addrs").addEventListener("click",e=>{const b=e.target.closest("[data-della]");if(!b)return;pg.addrs.splice(+b.dataset.della,1);renderSpecs();recomputePaging()});
+$("la-add").onclick=()=>{const p=bytes(pg.page);pg.addrs.push(Math.floor(Math.random()*pg.table.length*p));renderSpecs();recomputePaging()};
+$("pg-reset").onclick=()=>{pg=pgData();tstep=0;renderAll()};
+$("pg-rand").onclick=()=>{const r=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1)),d=r(9,13),lb=d+r(10,18),pb=lb+r(-2,4);
+  const toU=b=>{const u=b>=30?"GB":b>=20?"MB":b>=10?"KB":"B";return[2**(b-{B:0,KB:10,MB:20,GB:30}[u]),u]};
+  const nf=Math.min(2**(pb-d),64);pg={las:toU(lb),pas:toU(pb),page:toU(d),table:[...Array(8)].map(()=>({f:r(0,nf-1),v:Math.random()>.2})),
+    addrs:[...Array(4)].map(()=>r(0,8*2**d-1))};tstep=0;renderAll()};
+const tgo=k=>{tstep=Math.max(0,Math.min(pres.rows?pres.rows.length-1:0,k));renderX();renderTrans()};
+$("t-first").onclick=()=>tgo(0);$("t-prev").onclick=()=>tgo(tstep-1);$("t-next").onclick=()=>tgo(tstep+1);$("t-last").onclick=()=>tgo(Infinity);
+$("xtable").addEventListener("click",e=>{const tr=e.target.closest("tr[data-x]");if(tr&&!e.target.closest("input")&&(!practice||checked))tgo(+tr.dataset.x)});
+// frame editors
+$("nframes").addEventListener("input",e=>{const v=parseInt(e.target.value,10);if(v>=1&&v<=64){D().frames=v;recomputeFrames()}});
+$("freelist").addEventListener("input",e=>{D().free=e.target.value.split(/[^0-9]+/).filter(Boolean).map(Number);recomputeFrames()});
+$("freelist").addEventListener("change",e=>e.target.value=D().free.join(", "));
+$("ptable").addEventListener("input",e=>{const t=e.target;if(!t.dataset.k)return;const v=parseInt(t.value,10);if(isNaN(v))return;D().procs[t.dataset.i][t.dataset.k]=Math.max(t.dataset.k==="at"?0:1,v);recomputeFrames()});
+$("ptable").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;const d=D();d.procs.splice(+b.dataset.del,1);d.procs.forEach((p,i)=>p.id="P"+(i+1));renderProcs();recomputeFrames()});
+$("fa-add").onclick=()=>{const d=D(),l=d.procs[d.procs.length-1];d.procs.push({id:"P"+(d.procs.length+1),at:l?l.at+1:0,bt:3,pages:l?l.pages:4,pr:d.procs.length+1});renderProcs();recomputeFrames()};
+$("fa-reset").onclick=()=>{fa[mode]=faData(mode);fstep=ft=0;$("aslice").value="";renderAll()};
+$("fa-rand").onclick=()=>{const r=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1)),pages=r(2,4),n=r(4,6),m=pages*r(2,4)+r(0,2);let at=0;
+  fa[mode]={frames:m,free:[...Array(m).keys()].sort(()=>Math.random()-.5),slice:r(3,9),
+    procs:[...Array(n)].map((_,i)=>({id:"P"+(i+1),at:i?at+=r(0,3):0,bt:r(2,11),pages,pr:r(1,5)}))};fstep=ft=0;$("aslice").value="";renderAll()};
+const go=s=>{fstep=Math.max(0,Math.min(fres.steps.length-1,s));ft=fres.steps[fstep].s;renderViz()};
+function stop(){if(timer){clearInterval(timer);timer=null;$("play").textContent="Play"}}
+$("first").onclick=()=>go(0);$("prev").onclick=()=>go(fstep-1);$("next").onclick=()=>go(fstep+1);$("last").onclick=()=>go(Infinity);
+$("play").onclick=()=>{if(timer)return stop();if(fstep===fres.steps.length-1)go(0);$("play").textContent="Pause";
+  timer=setInterval(()=>{if(fstep>=fres.steps.length-1)return stop();go(fstep+1)},1100)};
+$("tslice").addEventListener("input",e=>{ft=+e.target.value;fstep=fres.steps.findIndex(s=>s.s<=ft&&ft<s.e);renderViz()});
+const pickBar=e=>{const g=e.target.closest(".seg[data-a]");if(g)go(+g.dataset.a)};
+$("gantt").addEventListener("click",pickBar);
+$("gantt").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pickBar(e)}});
+$("aslice").addEventListener("input",()=>{checked=false;renderAMap();applyLock()});
+$("c-m").addEventListener("input",calc);$("c-s").addEventListener("input",calc);
+$("check").onclick=()=>{
+  const view=$(mode==="paging"?"paging-view":"frames-view"),ins=[...view.querySelectorAll("[data-ans]")];let ok=0;
+  ins.forEach(i=>{const k=i.dataset.kind||"text",good=i.value.trim()!==""&&norm[k](i.value)===norm[k](i.dataset.ans);
+    i.classList.toggle("ok",good);i.classList.toggle("no",!good);ok+=good;
+    const fx=i.parentNode.querySelector(".fix");if(fx)fx.remove();
+    if(!good)i.insertAdjacentHTML("afterend",`<span class="fix">${i.dataset.show||(k==="num"?num(+i.dataset.ans):i.dataset.ans)}</span>`)});
+  $("score").textContent=`${ok} / ${ins.length} correct`;checked=true;applyLock();if(mode!=="paging")renderViz();
+};
+$("clear").onclick=()=>renderAll();
+
+const applyTheme=t=>{if(t==="dark")document.documentElement.dataset.theme="dark";else delete document.documentElement.dataset.theme;
+  const dark=t==="dark",lbl=dark?"Switch to light mode":"Switch to dark mode";$("theme").innerHTML=dark?`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`;$("theme").setAttribute("aria-label",lbl);$("theme").title=lbl};
+try{applyTheme(localStorage.getItem("cpu-theme"))}catch(e){applyTheme(null)}
+$("theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme(t);try{localStorage.setItem("cpu-theme",t)}catch(e){}};
+renderAll();calc();
+</script>
+
+</body></html>

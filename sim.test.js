@@ -1,0 +1,72 @@
+// Simulator checks. Run: node sim.test.js
+// Pulls the simulation section straight out of index.html so the page and the tests never drift.
+const fs = require("fs"), assert = require("assert"), path = require("path");
+const cut = (html, a, b) => html.slice(html.indexOf(a), html.indexOf(b));
+const html = fs.readFileSync(__dirname + "/index.html", "utf8");
+const src = cut(html, "/* ---------- simulation ---------- */", "/* ---------- render ---------- */");
+const { paging, allocate, mapAt, split, EXAMS, UNITS, mkProcs } = new Function(src + "return{paging,allocate,mapAt,split,EXAMS,UNITS,mkProcs}")();
+
+const B = ([v, u]) => v * UNITS[u];
+const final = p => p.loads[p.loads.length - 1].frames;
+const byId = (r, id) => r.P.find(p => p.id === id);
+
+// Exam 1: paging parameters and translation table
+const E1 = EXAMS.paging, r1 = paging({ las: B(E1.las), pas: B(E1.pas), page: B(E1.page), table: E1.table, addrs: E1.addrs });
+assert.deepStrictEqual([r1.d, r1.pages, r1.p, r1.frames, r1.f], [11, 65536, 16, 262144, 18], "Exam 1 parameters");
+assert.deepStrictEqual(r1.rows.map(x => [x.P, x.d, x.F, x.PA, x.res]),
+  [[2, 4, 12, 24580, "Hit"], [5, 5, "I", "N/A", "Trap"], [1, 0, 20, 40960, "Hit"], [7, 4, 1, 2052, "Hit"]], "Exam 1 translation");
+
+// Exam 2: swap the oldest waiting process, preemptive SJF
+const E2 = EXAMS.swap, r2 = allocate(mkProcs(E2.procs), { free: E2.free, swap: true, algo: "srtf" });
+assert.strictEqual(r2.last, "P3", "Exam 2 last to finish");
+assert.deepStrictEqual(["P1", "P2", "P3", "P4", "P5"].map(id => final(byId(r2, id))),
+  [[2, 3, 7, 6], [0, 1, 4, 5], [0, 1, 4, 5], [2, 3, 7, 6], [0, 1, 4, 5]], "Exam 2 frames");
+
+// Exam 3: wait for frames, preemptive SJF
+const E3 = EXAMS.wait, r3 = allocate(mkProcs(E3.procs), { free: E3.free, swap: false, algo: "srtf" });
+assert.deepStrictEqual(mapAt(r3, E3.frames, 8),
+  ["P3", "P3", "P1", "P4", "P4", "Free", "P3", "P1", "P1", "P1", "Free", "P3", "P4", "P4"], "Exam 3 map at time slice 8");
+assert.strictEqual(r3.free[r3.free.length - 1], 2, "Exam 3 last free-frame value");
+assert.deepStrictEqual(final(byId(r3, "P1")), [7, 8, 9, 2], "Exam 3 P1 frames");
+
+// slide 26 proportional allocation example
+assert.deepStrictEqual(split(62, [10, 127]).rows.map(x => x.floor), [4, 57], "proportional split");
+
+// CPU reviewer's single-core simulate(), when that repo sits next to this one
+let cpu = null;
+try {
+  const h = fs.readFileSync(path.join(__dirname, "../csopesy-cpu-scheduling-reviewer/index.html"), "utf8");
+  cpu = new Function(cut(h, "/* ---------- simulation ---------- */", "/* ---------- render ---------- */") + "return simulate")();
+} catch (e) { console.log("CPU reviewer not found next to this repo: skipping the cross-check"); }
+
+// randomized invariants
+const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+let cases = 0;
+for (let iter = 0; iter < 1500; iter++) {
+  const m = rnd(3, 16), free = [...Array(m).keys()].sort(() => Math.random() - .5).slice(0, rnd(Math.ceil(m / 2), m));
+  const n = rnd(1, 7), ps = [...Array(n)].map((_, i) => ({ id: "P" + (i + 1), at: rnd(0, 8), bt: rnd(1, 9), pages: rnd(1, free.length), pr: rnd(1, 4) }));
+  const q = rnd(1, 4);
+  for (const algo of ["fcfs", "sjf", "prio", "srtf", "rr"]) for (const swap of [false, true]) {
+    const tag = `${algo} swap=${swap} q=${q} free=${free} ${JSON.stringify(ps)}`;
+    const r = allocate(ps, { free, swap, algo, q }), all = new Set(free);
+    const got = Object.fromEntries(ps.map(p => [p.id, 0]));
+    for (const s of r.steps) {
+      const owned = Object.values(s.held).flat();
+      assert.strictEqual(new Set(owned).size, owned.length, "frame with two owners " + tag);
+      assert.deepStrictEqual(new Set([...owned, ...s.free]), all, "frames lost or invented " + tag);
+      assert.strictEqual(owned.length + s.free.length, all.size, "frame counted twice " + tag);
+      Object.entries(s.held).forEach(([id, fr]) => assert.strictEqual(fr.length, ps.find(p => p.id === id).pages, "wrong frame count " + tag));
+      if (s.p) { assert.ok(s.held[s.p], `${s.p} runs without memory ` + tag); got[s.p] += s.e - s.s; }
+    }
+    assert.deepStrictEqual(new Set(r.free), all, "frames missing at the end " + tag);
+    ps.forEach((p, i) => {
+      assert.strictEqual(got[p.id], p.bt, p.id + " did not get its full burst " + tag);
+      if (!swap) assert.strictEqual(r.P[i].loads.length, 1, p.id + " lost its frames in wait mode " + tag);
+    });
+    // with room for everyone, memory never matters: same schedule as the CPU reviewer
+    if (cpu && ps.reduce((a, p) => a + p.pages, 0) <= free.length)
+      assert.deepStrictEqual(r.P.map(p => p.ct), cpu(ps, algo, q).P.map(p => p.ct), "differs from CPU reviewer " + tag);
+    cases++;
+  }
+}
+console.log(`all checks passed (${cases} randomized runs)`);
