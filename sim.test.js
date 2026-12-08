@@ -4,7 +4,7 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const cut = (html, a, b) => html.slice(html.indexOf(a), html.indexOf(b));
 const html = fs.readFileSync(__dirname + "/index.html", "utf8");
 const src = cut(html, "/* ---------- simulation ---------- */", "/* ---------- render ---------- */");
-const { paging, allocate, mapAt, split, EXAMS, UNITS, mkProcs } = new Function(src + "return{paging,allocate,mapAt,split,EXAMS,UNITS,mkProcs}")();
+const { paging, allocate, mapAt, strip, split, EXAMS, UNITS, mkProcs } = new Function(src + "return{paging,allocate,mapAt,strip,split,EXAMS,UNITS,mkProcs}")();
 
 const B = ([v, u]) => v * UNITS[u];
 const final = p => p.loads[p.loads.length - 1].frames;
@@ -57,6 +57,11 @@ for (let iter = 0; iter < 1500; iter++) {
       assert.strictEqual(owned.length + s.free.length, all.size, "frame counted twice " + tag);
       Object.entries(s.held).forEach(([id, fr]) => assert.strictEqual(fr.length, ps.find(p => p.id === id).pages, "wrong frame count " + tag));
       if (s.p) { assert.ok(s.held[s.p], `${s.p} runs without memory ` + tag); got[s.p] += s.e - s.s; }
+      // the looping free-frame strip holds every offered frame once, and the next load takes its front
+      const st = strip(r, s);
+      assert.strictEqual(st.order.length, all.size, "strip length " + tag);
+      assert.deepStrictEqual(new Set(st.order), all, "strip frames " + tag);
+      if (st.next) assert.deepStrictEqual(st.next.fr, st.order.slice(0, st.next.fr.length), `next load is not the strip front at t=${s.s} ` + tag);
     }
     assert.deepStrictEqual(new Set(r.free), all, "frames missing at the end " + tag);
     ps.forEach((p, i) => {

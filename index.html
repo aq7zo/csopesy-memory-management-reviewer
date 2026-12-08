@@ -107,7 +107,10 @@ button:has(>.ico){display:inline-flex;align-items:center;justify-content:center;
 .algo-abbr b{color:var(--ink);margin-right:4px}
 sup{line-height:0} /* a superscript must not make its line taller than the rows around it */
 .how{display:grid;gap:12px}
-.how ol{margin:0;padding-left:20px;display:grid;gap:4px}
+.how ol{margin:0;padding-left:20px;display:grid;gap:16px}
+.eq .sec{margin-top:14px} /* numbered step label in the translation panel */
+.eq .sec~:not(.sec){padding-left:16px} /* indent each step's content under its number */
+.ln{display:block;padding-left:12px} /* one variable per line */
 .rule{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
 .err{color:var(--bad);font-size:14px}
 .v{--c:var(--ink);color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border-radius:4px;padding:0 4px;font-weight:600;letter-spacing:0;white-space:nowrap}
@@ -125,8 +128,18 @@ th .v{background:none;padding:0}
 .chip small{color:inherit;opacity:.7}
 .chip.addr{padding:2px 2px 2px 4px}
 .chip.addr input{width:84px}
-.chip.fr{min-width:30px;justify-content:center;padding:2px 8px}
-.chip.fr.last{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.chip.fr{width:var(--cell);justify-content:center;padding:2px 0}
+.chip.fr.used{color:var(--muted);background:var(--idle);border-color:transparent}
+.chip.fr.take{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:600}
+.chip.fr.soon{color:var(--ink);background:var(--idle);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+/* free-frame strip: two labelled rows on one grid of equal cells, free frames first, then frames in use */
+.fstrip{--cell:34px;display:grid;gap:12px}
+.fl{display:grid;gap:4px}
+.fcells{display:grid;grid-template-columns:repeat(auto-fill,var(--cell));gap:4px;min-height:26px;align-items:center}
+.fcells .formula{grid-column:1/-1} /* "none" spans the row instead of one cell */
+.tsl{display:grid;justify-items:center;gap:6px} /* time slice label above a centered slider of fixed width */
+.tsl input[type=range]{flex:none;width:min(100%,420px)}
+.fqnext{margin:0}
 .qlbl{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 tr.hl td{background:var(--accent-soft)}
 /* the process-table column the current scheduler orders by (as in the CPU reviewer) */
@@ -141,7 +154,7 @@ tr[data-x]{cursor:pointer}
 .bgrp i{font-style:normal;width:.68em;text-align:center}
 .bcap{font:600 12px var(--body);letter-spacing:.04em;color:var(--muted)}
 .eq{display:grid;gap:6px;font-size:18px;font-weight:500}
-.eq .hint{font-size:13px;color:var(--muted);font-weight:400}
+.eq .hint{font-size:13px;color:var(--muted);font-weight:400;margin-top:-4px}
 .res-hit{color:var(--good);font-weight:600}
 .res-trap{color:var(--bad);font-weight:600}
 .params td:nth-child(2){white-space:normal;min-width:16em}
@@ -153,7 +166,8 @@ tr[data-x]{cursor:pointer}
 .arrivals{position:relative;height:30px}
 .arr{position:absolute;transform:translateX(-50%);font:600 11px var(--mono);color:var(--muted);text-align:center;line-height:1.1}
 .arr::after{content:"";display:block;margin:2px auto 0;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--c)}
-.bar{position:relative;height:46px;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--u) - 1px),var(--line) calc(var(--u) - 1px) var(--u));border-radius:5px;border:1px solid var(--line)}
+.bar{position:relative;height:46px;border-radius:5px;border:1px solid var(--line)}
+.gl{position:absolute;top:0;bottom:0;width:1px;margin-left:-1px;background:var(--line)} /* one line per ms; real elements snap to whole pixels where a repeating gradient drops lines */
 .seg{position:absolute;top:0;bottom:0;display:grid;place-items:center;background:var(--c);color:var(--on-p);font:600 13px var(--mono);border-right:2px solid var(--surface);border-radius:4px;cursor:pointer}
 .seg.idle{background:var(--idle);color:var(--muted);font-weight:400}
 .seg.now{box-shadow:inset 0 -2px 0 var(--on-p)}
@@ -197,12 +211,12 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
 
   <section class="panel">
     <h2>Terms and abbreviations</h2>
-    <div class="algo-abbr"><span><b>LAS</b> Logical Address Space</span><span><b>PAS</b> Physical Address Space (physical memory)</span><span><b>LA</b> Logical Address</span><span><b>PA</b> Physical Address</span><span><b>KB / MB / GB</b> 2<sup>10</sup> / 2<sup>20</sup> / 2<sup>30</sup> bytes</span><span><b>SRTF</b> Shortest Remaining Time First (preemptive SJF)</span></div>
+    <div class="algo-abbr"><span><b>LA</b> Logical Address</span><span><b>PA</b> Physical Address</span><span><b>PS</b> Page Size</span><span><b>KB / MB / GB</b> 2<sup>10</sup> / 2<sup>20</sup> / 2<sup>30</sup> bytes</span><span><b>SRTF</b> Shortest Remaining Time First (preemptive SJF)</span></div>
     <dl class="gloss">
       <div><dt>Page / Frame</dt><dd>Logical memory is cut into fixed-size pages, physical memory into frames of the same size. Any page can go into any free frame.</dd></div>
-      <div><dt><span class="v v-at">p</span> (Page number)</dt><dd>The high bits of a logical address. It indexes the page table.<span class="gf">bits = log₂(LAS ÷ page size)</span></dd></div>
+      <div><dt><span class="v v-at">p</span> (Page number)</dt><dd>The high bits of a logical address. It indexes the page table.<span class="gf">bits = log₂(logical address space ÷ page size)</span></dd></div>
       <div><dt><span class="v v-bt">d</span> (Page offset)</dt><dd>The low bits of an address: where inside the page. It is copied unchanged into the physical address.<span class="gf">bits = log₂(page size)</span></dd></div>
-      <div><dt><span class="v v-ct">f</span> (Frame number)</dt><dd>Which frame holds the page. Replaces p to make the physical address.<span class="gf">bits = log₂(PAS ÷ frame size)</span></dd></div>
+      <div><dt><span class="v v-ct">f</span> (Frame number)</dt><dd>Which frame holds the page. Replaces p to make the physical address.<span class="gf">bits = log₂(physical address space ÷ frame size)</span></dd></div>
       <div><dt>Page table</dt><dd>One entry per page: the frame number and a valid/invalid bit.</dd></div>
       <div><dt>Valid / invalid bit</dt><dd><b>V</b>: the page is in memory, so the access is a hit. <b>I</b>: it isn't (or isn't part of the process), so the hardware traps to the OS: a page fault.</dd></div>
       <div><dt>Free-frame list</dt><dd>The frames nobody owns, kept as a queue. Allocation takes frames from the front; freed frames join the back.</dd></div>
@@ -282,11 +296,11 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
       <section class="panel" id="viz">
         <h2>Step by step</h2>
         <div class="gantt-wrap"><div class="gantt" id="gantt"></div></div>
-        <div class="row"><span class="qlbl" id="tlabel"></span><input type="range" id="tslice" min="0" value="0" aria-label="Time slice"></div>
+        <div class="tsl"><span class="qlbl" id="tlabel"></span><input type="range" id="tslice" min="-1" value="-1" aria-label="Time slice"></div>
         <div class="viz-grid">
           <div><span class="qlbl">Memory map</span><div class="scroll"><table class="mmap" id="mmap"></table></div></div>
           <div class="queues">
-            <span class="qlbl">Free-frame list (front → back)</span><div class="chips" id="fq"></div>
+            <span class="qlbl">Free-frame list</span><div class="fstrip" id="fq"></div>
             <span class="qlbl">Waiting for memory (first → last)</span><div class="chips" id="mq"></div>
             <span class="qlbl">Ready for the CPU</span><div class="chips" id="rq"></div>
           </div>
@@ -365,20 +379,20 @@ function paging({las,pas,page,table,addrs}){
 const CMP={fcfs:(a,b)=>a.at-b.at||a.i-b.i,sjf:(a,b)=>a.bt-b.bt||a.at-b.at||a.i-b.i,prio:(a,b)=>a.pr-b.pr||a.at-b.at||a.i-b.i};
 function allocate(ps,{free,swap,algo,q=2}){
   const P=ps.map((p,i)=>({...p,i,rem:p.bt,first:null,ct:null,runs:[],fr:null,loads:[],swaps:[],since:p.at})),n=P.length,steps=[];
-  const F=[...free],memQ=[],Q=[];let cur=null,used=0,done=0;
-  if(!n)return{P,steps,free:F,last:null,end:0};
+  const F=[...free],memQ=[],Q=[],ev=[];let cur=null,used=0,done=0;
+  if(!n)return{P,steps,ev,free:F,last:null,end:0};
   const B=p=>`<b>${p.id}</b>`,L=a=>`[${a.join(", ")}]`;
   const limit=Math.max(...P.map(p=>p.at))+P.reduce((a,p)=>a+p.bt,0)+1;
-  const load=(p,t,notes)=>{p.fr=F.splice(0,p.pages);p.loads.push({t,frames:p.fr});memQ.splice(memQ.indexOf(p),1);
+  const load=(p,t,notes)=>{p.fr=F.splice(0,p.pages);p.loads.push({t,frames:p.fr});ev.push({t,kind:p.swaps.length?"swapin":"load",id:p.id,fr:p.fr});memQ.splice(memQ.indexOf(p),1);
     notes.push(`${B(p)} ${p.swaps.length?"is swapped back in":"is loaded"} into frames ${L(p.fr)}, taken from the front of the free-frame list.`)};
-  const release=p=>{const fr=p.fr;F.push(...fr);p.fr=null;return fr};
+  const release=(p,t,kind)=>{const fr=p.fr;F.push(...fr);p.fr=null;ev.push({t,kind,id:p.id,fr});return fr};
   const admit=(t,notes)=>{while(memQ.length&&F.length>=memQ[0].pages)load(memQ[0],t,notes)};
   const why={fcfs:p=>`it arrived first (AT ${p.at})`,sjf:p=>`it has the shortest burst (BT ${p.bt})`,prio:p=>`it has the highest priority (Pr ${p.pr})`,
     srtf:p=>`it has the least remaining time (${p.rem} ms)`,rr:()=>"it is at the front of the ready queue"}[algo];
   for(let t=0;;t++){
     if(t>limit)throw new Error("simulation did not finish");
     const notes=[];
-    if(cur&&!cur.rem){notes.push(`${B(cur)} finishes: CT = ${t}. Its frames ${L(release(cur))} go to the back of the free-frame list.`);cur=null}
+    if(cur&&!cur.rem){notes.push(`${B(cur)} finishes: CT = ${t}. Its frames ${L(release(cur,t,"finish"))} go to the back of the free-frame list.`);cur=null}
     const arrived=P.filter(p=>p.at===t);
     arrived.forEach(p=>{memQ.push(p);if(algo==="rr")Q.push(p)});
     if(algo==="rr"&&cur&&used===q){notes.push(`${B(cur)} used up its ${q} ms quantum and goes to the back of the ready queue.`);cur.since=t;Q.push(cur);cur=null}
@@ -395,7 +409,7 @@ function allocate(ps,{free,swap,algo,q=2}){
     if(pick&&!pick.fr){
       while(F.length<pick.pages){
         const v=P.filter(x=>x.fr&&x!==pick).sort((a,b)=>a.since-b.since||a.at-b.at||a.i-b.i)[0];if(!v)break;
-        const fr=release(v);v.swaps.push(t);memQ.push(v);
+        const fr=release(v,t,"swap");v.swaps.push(t);memQ.push(v);
         notes.push(`The CPU wants ${B(pick)}, which is not in memory, and only ${F.length-fr.length} ${F.length-fr.length===1?"frame is":"frames are"} free. The oldest waiting process in memory, ${B(v)} (waiting since t = ${v.since}), is <b>swapped out</b>: frames ${L(fr)} go to the back of the free-frame list.`);
       }
       load(pick,t,notes);admit(t,notes);
@@ -414,8 +428,20 @@ function allocate(ps,{free,swap,algo,q=2}){
     if(cur){if(cur.first===null)cur.first=t;const r=cur.runs[cur.runs.length-1];if(r&&r[1]===t)r[1]=t+1;else cur.runs.push([t,t+1]);
       cur.rem--;used++;if(!cur.rem){cur.ct=t+1;done++}}
   }
+  steps.unshift({s:0,e:0,init:true,p:null,i:0,held:{},free:[...free],memQ:[],ready:[],
+    note:`Before t = 0: no process has arrived, so memory is empty and every frame on the free-frame list is free.`});
   const end=steps[steps.length-1].e,lastP=P.reduce((a,b)=>b.ct>a.ct?b:a);
-  return{P,steps,free:F,last:lastP.id,end};
+  steps.push({s:end,e:end,fin:true,p:null,i:0,held:{},free:[...F],memQ:[],ready:[],
+    note:`t = ${end}: every process has finished, so memory is empty and every frame is back on the free-frame list.`});
+  return{P,steps,ev,free:F,last:lastP.id,end};
+}
+/* The free-frame list as a loop at step s: the free frames front to back, then the frames in use in the order they
+   come back (from the release log, so a process that finishes early is placed correctly). The next load takes the
+   front of this order. from[f] is the release that returns frame f. */
+function strip(res,s){
+  const held=new Set(Object.values(s.held).flat()),back=[],from={};
+  res.ev.forEach(x=>{if(x.t>=s.e&&(x.kind==="finish"||x.kind==="swap"))x.fr.forEach(f=>{if(held.has(f)&&!(f in from)){from[f]=x;back.push(f)}})});
+  return{order:[...s.free,...back],from,next:res.ev.find(x=>x.t>=s.e&&(x.kind==="load"||x.kind==="swapin"))||null};
 }
 // who owns each frame during time slice t: process id, "Free", or null for a frame the OS never offered
 function mapAt(res,frames,t){
@@ -437,14 +463,16 @@ const pid=(id,i)=>`<span class="pid"><span class="dot" style="--c:${col(i)}"></s
 const num=x=>typeof x==="number"?x.toLocaleString("en-US"):x;
 const V=(k,t)=>`<span class="v v-${k}">${t}</span>`;
 const pow=k=>`2<sup>${k}</sup>`;
+// paging badges: LA green, PA pink, address spaces neutral, sizes amber (p, d, f keep at, bt, ct)
+const MV={LA:V("tat","LA"),LAS:V("ink","logical address space"),PA:V("wt","PA"),PAS:V("ink","physical address space"),PS:V("st","PS"),ps:V("st","page size"),fs:V("st","frame size"),Pages:V("at","Pages"),Frames:V("ct","Frames")};
 const L=a=>`[${a.join(", ")}]`;
 const clone=x=>JSON.parse(JSON.stringify(x));
 const ALGOS={
-  fcfs:{name:"FCFS",full:"First-Come, First-Served",how:"The process that arrived first runs to completion.",rule:"Ties on arrival go to the lower process number."},
-  sjf:{name:"SJF",full:"Non-Preemptive Shortest Job First",how:"When the CPU is free, the shortest burst runs to completion.",rule:"Ties on burst time go to the earlier arrival."},
-  prio:{name:"NP Priority",full:"Non-Preemptive Priority",how:"When the CPU is free, the lowest priority number (1 = highest) runs to completion.",rule:"Ties on priority go to the earlier arrival."},
-  srtf:{name:"SRTF",full:"Preemptive SJF (Shortest Remaining Time First)",how:"At every arrival or finish, the least remaining time runs. A shorter process preempts the running one.",rule:"Ties on remaining time: the running process keeps the CPU, otherwise earlier arrival wins."},
-  rr:{name:"Round Robin",full:"Round Robin",how:"Processes take turns from a FIFO ready queue, at most one quantum each.",rule:"New arrivals join the queue before the process whose quantum ran out."}
+  fcfs:{name:"FCFS",full:"First-Come, First-Served",how:"The process that arrived first runs to completion.",rule:"A tie on arrival goes to the lower process number."},
+  sjf:{name:"SJF",full:"Non-Preemptive Shortest Job First",how:"When the CPU is free, the process with the shortest burst runs to completion.",rule:"A tie on burst time goes to the earlier arrival."},
+  prio:{name:"NP Priority",full:"Non-Preemptive Priority",how:"When the CPU is free, the process with the lowest priority number runs to completion. Priority 1 is the highest.",rule:"A tie on priority goes to the earlier arrival."},
+  srtf:{name:"SRTF",full:"Preemptive SJF (Shortest Remaining Time First)",how:"At every arrival or finish, the process with the least remaining time runs. A new arrival with less remaining time preempts the running process.",rule:"On a tie in remaining time, the running process keeps the CPU. Otherwise the earlier arrival wins."},
+  rr:{name:"Round Robin",full:"Round Robin",how:"Processes take turns from a first-in, first-out ready queue. Each one runs for at most one quantum.",rule:"New arrivals join the ready queue before the process whose quantum ran out."}
 };
 const MODES={paging:"Paging",wait:"Wait for frames",swap:"Swap when full"};
 let mode="paging",algo="srtf",q=2,practice=false,checked=false;
@@ -471,21 +499,22 @@ function renderHow(){
   const a=ALGOS[algo];let title,steps,rule;
   if(mode==="paging"){
     title="Paging: parameters and address translation";
-    steps=[`Write every size as a power of two: 1 KB = ${pow(10)}, 1 MB = ${pow(20)}, 1 GB = ${pow(30)} bytes. So 128 MB = ${pow(7)} × ${pow(20)} = ${pow(27)}.`,
-      `${V("bt","d")} = log₂(page size). Pages = LAS ÷ page size, and ${V("at","p")} = log₂(pages), which is LAS bits − ${V("bt","d")}.`,
-      `Frames = PAS ÷ frame size, and ${V("ct","f")} = PAS bits − ${V("bt","d")}.`,
-      `For each logical address: ${V("at","P")} = LA ÷ page size (whole part), ${V("bt","d")} = LA mod page size.`,
-      `Look up page ${V("at","P")}. Bit V: PA = ${V("ct","F")} × page size + ${V("bt","d")}, a <b>Hit</b>. Bit I (or no such page): page fault, a <b>Trap</b>, with F = I and PA = N/A.`];
+    const ln=(...a)=>a.map(x=>`<span class="ln">${x}</span>`).join("");
+    steps=[`Write every size as a power of two.`+ln(`1 KB = ${pow(10)}, 1 MB = ${pow(20)}, 1 GB = ${pow(30)} bytes`,`128 MB = ${pow(7)} × ${pow(20)} = ${pow(27)} bytes`,`2 KB = ${pow(1)} × ${pow(10)} = ${pow(11)} = 2,048 bytes`),
+      `Count the bits. The exponent of a size is the number of bits that address it.`+ln(`${V("tat","Logical Address (LA)")} bits = log₂(${V("ink","Logical Address Space")})`,`${V("wt","Physical Address (PA)")} bits = log₂(${V("ink","Physical Address Space")})`,`${V("bt","Page Offset (d)")} bits = log₂(${V("st","Page Size (PS)")})`,`${V("at","Page Number (p)")} bits = ${MV.LA} bits − ${V("bt","d")} bits`,`${V("ct","Frame (f)")} bits = ${MV.PA} bits − ${V("bt","d")} bits`),
+      `Count the pages and frames.`+ln(`${MV.Pages} = ${MV.LAS} ÷ ${MV.PS} = ${pow("p bits")}`,`${MV.Frames} = ${MV.PAS} ÷ ${MV.PS} = ${pow("f bits")}`),
+      `Split each logical address.`+ln(`${V("at","P")} = ${MV.LA} ÷ ${MV.PS}, dropping the remainder`,`${V("bt","d")} = ${MV.LA} mod ${MV.PS}`),
+      `Look up page ${V("at","P")} in the page table.`+ln(`<b>Bit V</b>, a <b>Hit</b>:`,`${V("ct","F")} = the frame number in that entry`,`${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")}`,`<b>Bit I</b> or no such page, a page fault and a <b>Trap</b>:`,`${V("ct","F")} = I`,`${MV.PA} = N/A`)];
     rule="The frame number replaces the page number. The offset is copied across unchanged.";
   }else{
-    title=`Frame allocation: ${mode==="wait"?"processes wait for frames":"swap out the oldest waiting process"}, ${a.full}${algo==="rr"?` (q = ${q} ms)`:""}`;
-    steps=["When a process arrives, it takes as many frames as it has pages from the <b>front</b> of the free-frame list.",
-      mode==="wait"?"If there aren't enough free frames, it waits in a first-come, first-served memory queue. It can't run until it is loaded."
-        :"If there aren't enough free frames, it waits for memory, but it can still be picked by the CPU scheduler.",
-      mode==="wait"?`CPU scheduling (${a.name}) only considers processes that are in memory. ${a.how}`
-        :`CPU scheduling (${a.name}) considers every arrived process. ${a.how} If it picks a process that isn't in memory, the <b>oldest waiting process in memory</b> (the one that has waited longest without the CPU) is swapped out, and its frames go to the picked process.`,
-      "When a process finishes (or is swapped out), its frames go to the <b>back</b> of the free-frame list in the order it held them. The first process waiting for memory is loaded as soon as it fits."];
-    rule=`At the same moment t: finished processes free their frames first, then waiting processes are loaded (oldest first), then the CPU is scheduled.${mode==="swap"?" A swap only happens when the CPU needs a process that isn't in memory.":""} ${a.rule}`;
+    title=`${MODES[mode]} with ${a.full}${algo==="rr"?`, quantum ${q} ms`:""}`;
+    steps=["When a process arrives, it takes one frame per page from the <b>front</b> of the free-frame list.",
+      mode==="wait"?"If too few frames are free, the process waits in a first-come, first-served memory queue. It can't run until it is loaded."
+        :"If too few frames are free, the process waits in a first-come, first-served memory queue. The CPU scheduler can still pick it.",
+      mode==="wait"?`The ${a.name} scheduler picks only from processes in memory. ${a.how}`
+        :`The ${a.name} scheduler picks from every process that has arrived, in memory or not. ${a.how} When the scheduler picks a process that is not in memory, the OS swaps out the <b>oldest waiting process in memory</b>, the one that has gone longest without the CPU. The OS repeats this until enough frames are free, then loads the picked process.`,
+      `When a process finishes${mode==="swap"?" or is swapped out":""}, its frames go to the <b>back</b> of the free-frame list, in the order the process held them. The OS loads the first process in the memory queue as soon as enough frames are free.`];
+    rule=`At each time t, the OS works in this order. Finished processes free their frames. New arrivals join the memory queue. Waiting processes load, oldest first. The scheduler picks a process.${mode==="swap"?" A swap happens only when the scheduler picks a process that is not in memory.":""} ${a.rule}`;
   }
   $("how").innerHTML=`<div><span class="label">How to answer</span><h2 style="margin:4px 0 6px">${title}</h2><ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol><div class="rule" style="margin-top:10px"><b>Rules:</b> ${rule}</div></div>`;
 }
@@ -496,7 +525,7 @@ const bytes=([v,u])=>v*UNITS[u];
 function renderSpecs(){
   const spec=(k,label)=>`<label class="spec"><span>${label}</span><input type="number" min="1" data-spec="${k}" value="${pg[k][0]}" aria-label="${label} value"><select data-unit="${k}" aria-label="${label} unit">${Object.keys(UNITS).map(u=>`<option${u===pg[k][1]?" selected":""}>${u}</option>`).join("")}</select><span class="formula" id="pow-${k}"></span></label>`;
   $("specs").innerHTML=spec("las","Logical address space")+spec("pas","Physical memory")+spec("page","Page (and frame) size");
-  $("pt").innerHTML=`<thead><tr><th class="num">${V("at","Page (P)")}</th><th class="num">${V("ct","Frame (F)")}</th><th class="num">Valid bit</th><th></th></tr></thead><tbody>`+
+  $("pt").innerHTML=`<thead><tr><th class="num">${V("at","Page (P)")}</th><th class="num">${V("ct","F")}</th><th class="num">Valid bit</th><th></th></tr></thead><tbody>`+
     pg.table.map((e,i)=>`<tr data-pg="${i}"><td class="num">${i}</td><td class="num"><input type="number" min="0" data-f="${i}" value="${e.f}" aria-label="Frame for page ${i}"></td><td class="num"><select data-v="${i}" aria-label="Valid bit for page ${i}"><option value="1"${e.v?" selected":""}>V</option><option value="0"${e.v?"":" selected"}>I</option></select></td><td>${pg.table.length>1&&i===pg.table.length-1?`<button class="ghost" type="button" data-delpg aria-label="Remove page ${i}">${IC.x}</button>`:""}</td></tr>`).join("")+"</tbody>";
   $("addrs").innerHTML=pg.addrs.map((a,i)=>`<span class="chip addr"><input type="number" min="0" data-la="${i}" value="${a}" aria-label="Logical address ${i+1}">${pg.addrs.length>1?`<button class="ghost" type="button" data-della="${i}" aria-label="Remove address ${i+1}">${IC.x}</button>`:""}</span>`).join("");
 }
@@ -512,21 +541,21 @@ function renderParams(){
   const page=bytes(pg.page);
   const Q=[
     ["How many bits are required for the page offset (d)?",r.d,`Page size = ${num(page)} B = ${pow(r.d)} B, so ${V("bt","d")} = <b>${r.d}</b> bits.`],
-    ["How many total pages are in the logical address space?",r.pages,`LAS ÷ page size = ${pow(r.lb)} ÷ ${pow(r.d)} = ${pow(r.p)} = <b>${num(r.pages)}</b> pages.`],
-    ["How many bits are required for the page number (p)?",r.p,`${num(r.pages)} pages = ${pow(r.p)}, so ${V("at","p")} = <b>${r.p}</b> bits. Check: ${r.lb} LAS bits − ${r.d} offset bits.`],
-    ["How many total frames are in physical memory?",r.frames,`PAS ÷ frame size = ${pow(r.pb)} ÷ ${pow(r.d)} = ${pow(r.f)} = <b>${num(r.frames)}</b> frames.`],
-    ["How many bits are required for the frame number (f)?",r.f,`${num(r.frames)} frames = ${pow(r.f)}, so ${V("ct","f")} = <b>${r.f}</b> bits. Check: ${r.pb} PAS bits − ${r.d} offset bits.`]];
+    ["How many total pages are in the logical address space?",r.pages,`${MV.LAS} ÷ ${MV.ps} = ${pow(r.lb)} ÷ ${pow(r.d)} = ${pow(r.p)} = <b>${num(r.pages)}</b> pages.`],
+    ["How many bits are required for the page number (p)?",r.p,`${num(r.pages)} pages = ${pow(r.p)}, so ${V("at","p")} = <b>${r.p}</b> bits. Check: ${r.lb} ${MV.LA} bits − ${r.d} offset bits.`],
+    ["How many total frames are in physical memory?",r.frames,`${MV.PAS} ÷ ${MV.fs} = ${pow(r.pb)} ÷ ${pow(r.d)} = ${pow(r.f)} = <b>${num(r.frames)}</b> frames.`],
+    ["How many bits are required for the frame number (f)?",r.f,`${num(r.frames)} frames = ${pow(r.f)}, so ${V("ct","f")} = <b>${r.f}</b> bits. Check: ${r.pb} ${MV.PA} bits − ${r.d} offset bits.`]];
   $("params").innerHTML=`<thead><tr><th class="num">#</th><th>Question</th><th class="num">Answer</th><th>Working</th></tr></thead><tbody>`+
     Q.map(([qq,a,w],k)=>`<tr><td class="num">${k+1}</td><td>${qq}</td>${practice?`<td class="num practice"><input type="text" data-ans="${a}" data-kind="num" aria-label="Answer ${k+1}"></td>`:`<td class="num"><b>${num(a)}</b></td>`}<td class="work">${w}</td></tr>`).join("")+"</tbody>";
 }
 function renderX(){
   const r=pres;if(r.err){$("xtable").innerHTML="";return}
   const cell=(v,kind,lbl)=>practice?`<td class="num practice"><input type="text" data-ans="${v}" data-kind="${kind}" aria-label="${lbl}"></td>`:`<td class="num">${kind==="num"?v:v==="Hit"?`<span class="res-hit">Hit</span>`:v==="Trap"?`<span class="res-trap">Trap</span>`:v}</td>`;
-  $("xtable").innerHTML=`<thead><tr><th class="num">Logical address (LA)</th><th class="num">${V("at","Page (P)")}</th><th class="num">${V("bt","Offset (d)")}</th><th class="num">${V("ct","Frame (F)")}</th><th class="num">Physical address (PA)</th><th class="num">Result</th></tr></thead><tbody>`+
+  $("xtable").innerHTML=`<thead><tr><th class="num">Logical address (LA)</th><th class="num">${V("at","Page (P)")}</th><th class="num">${V("bt","Offset (d)")}</th><th class="num">${V("ct","F")}</th><th class="num">Physical address (PA)</th><th class="num">Result</th></tr></thead><tbody>`+
     r.rows.map((x,k)=>`<tr data-x="${k}"${!practice&&k===tstep?' class="hl"':""}><td class="num">${num(x.la)}</td>${cell(x.P,"num",`LA ${x.la} page`)}${cell(x.d,"num",`LA ${x.la} offset`)}${cell(x.F,x.F==="I"?"text":"num",`LA ${x.la} frame`)}${cell(x.PA,x.PA==="N/A"?"text":"num",`LA ${x.la} physical address`)}${cell(x.res,"text",`LA ${x.la} result`)}</tr>`).join("")+"</tbody>";
 }
 const bitRow=(x,hb,lb,kh,kl,nh,nl)=>{
-  const g=(v,w,k,nm)=>`<span class="bwrap"><span class="bgrp v-${k}">${[...v.toString(2).padStart(w,"0")].map(b=>`<i>${b}</i>`).join("")}</span><span class="bcap">${nm} · ${w} bits = ${num(v)}</span></span>`;
+  const g=(v,w,k,nm)=>`<span class="bwrap"><span class="bgrp v-${k}">${[...v.toString(2).padStart(w,"0")].map(b=>`<i>${b}</i>`).join("")}</span><span class="bcap">${nm} = ${num(v)}, ${w} bits</span></span>`;
   return `<div class="bits">${hb>0?g(Math.floor(x/2**lb),hb,kh,nh):""}${g(x%2**lb,lb,kl,nl)}</div>`};
 function renderTrans(){
   const r=pres;
@@ -534,16 +563,36 @@ function renderTrans(){
   $("t-prev").disabled=$("t-first").disabled=tstep===0;$("t-next").disabled=$("t-last").disabled=!r.rows||tstep>=r.rows.length-1;
   if(r.err||!r.rows.length){$("tr").innerHTML=`<p class="formula">Fix the specifications to see the translation.</p>`;return}
   const x=r.rows[tstep],page=bytes(pg.page),las=bytes(pg.las),e=pg.table[x.P];
-  let h=`<span class="label">Address ${tstep+1} of ${r.rows.length}</span><div>LA = <b>${num(x.la)}</b></div>`;
-  if(x.why==="out")return $("tr").innerHTML=h+`<div class="res-trap">${num(x.la)} is outside the logical address space (0 to ${num(las-1)}), so the access traps.</div>`;
+  // "2 KB = 2^1 × 2^10 = 2^11": where each power of two comes from
+  const why=([v,u])=>{const k=log2(v*UNITS[u]);return u==="B"?`${num(v)} B = ${pow(k)}`:`${num(v)} ${u} = ${pow(log2(v))} × ${pow(log2(UNITS[u]))} = ${pow(k)}`};
+  let h=`<span class="label">Address ${tstep+1} of ${r.rows.length}</span><div>${V("tat","Logical Address (LA)")} = <b>${num(x.la)}</b></div>`;
+  if(x.why==="out")return $("tr").innerHTML=h+`<div class="res-trap">${num(x.la)} is outside the logical address space, which runs from 0 to ${num(las-1)}. The access traps.</div>`;
+  // sections follow the five How to answer steps
+  const st=(n,t)=>`<div class="label sec">${n}. ${t}</div>`;
+  h+=st(1,"Write every size as a power of two")+
+    `<div>${V("st","Page Size (PS)")} = ${pow(r.d)} = ${num(page)}</div><div class="hint">${why(pg.page)} bytes.</div>`+
+    `<div>${V("ink","Logical Address Space")} = ${pow(r.lb)}</div><div class="hint">${why(pg.las)} bytes.</div>`+
+    `<div>${V("ink","Physical Address Space")} = ${pow(r.pb)}</div><div class="hint">${why(pg.pas)} bytes.</div>`+
+    st(2,"Count the bits")+
+    `<div>${MV.LA} bits = log₂(${MV.LAS}) = ${r.lb}</div><div class="hint">Every logical address is ${r.lb} bits long.</div>`+
+    `<div>${V("wt","Physical Address (PA)")} bits = log₂(${MV.PAS}) = ${r.pb}</div>`+
+    `<div>${V("bt","Page Offset (d)")} bits = log₂(${MV.PS}) = ${r.d}</div><div class="hint">The low ${r.d} bits pick one of the ${num(page)} bytes inside a page.</div>`+
+    `<div>${V("at","Page Number (p)")} bits = ${MV.LA} bits − ${V("bt","d")} bits = ${r.lb} − ${r.d} = ${r.p}</div><div class="hint">The high ${r.p} bits are the page number.</div>`+
+    `<div>${V("ct","Frame (f)")} bits = ${MV.PA} bits − ${V("bt","d")} bits = ${r.pb} − ${r.d} = ${r.f}</div>`+
+    st(3,"Count the pages and frames")+
+    `<div>${MV.Pages} = ${MV.LAS} ÷ ${MV.PS} = ${pow(r.lb)} ÷ ${pow(r.d)} = ${pow(r.p)} = ${num(r.pages)}</div>`+
+    `<div>${MV.Frames} = ${MV.PAS} ÷ ${MV.PS} = ${pow(r.pb)} ÷ ${pow(r.d)} = ${pow(r.f)} = ${num(r.frames)}</div>`+
+    st(4,"Split the logical address")+
+    `<div>${V("at","P")} = ${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)} = ${V("at",x.P)}</div><div class="hint">Drop the remainder.</div>`+
+    `<div>${V("bt","d")} = ${MV.LA} mod ${MV.PS} = ${num(x.la)} mod ${num(page)} = ${V("bt",x.d)}</div>`;
   h+=bitRow(x.la,r.p,r.d,"at","bt","p","d");
-  h+=`<div>${V("at","P")} = ⌊${num(x.la)} ÷ ${num(page)}⌋ = ${V("at",x.P)} &nbsp; ${V("bt","d")} = ${num(x.la)} mod ${num(page)} = ${V("bt",x.d)}</div>`;
   const row=document.querySelector(`#pt tr[data-pg="${x.P}"]`);if(row)row.classList.add("hl");
-  if(x.why==="missing")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} is not in the page table, so the access is invalid. F = I, PA = N/A.</div>`;
-  else if(x.why==="invalid")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P}'s entry is marked <b>I</b>: the page is not in memory, so the hardware raises a page fault. F = I, PA = N/A.</div><div class="hint">The frame number in an invalid entry (${e.f}) is never used.</div>`;
+  h+=st(5,`Look up page ${x.P} in the page table`);
+  if(x.why==="missing")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} is not in the page table, so the access is invalid. ${V("ct","F")} = I, ${MV.PA} = N/A.</div>`;
+  else if(x.why==="invalid")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P}'s entry is marked <b>I</b>. The page is not in memory, so the hardware raises a page fault. ${V("ct","F")} = I, ${MV.PA} = N/A.</div><div class="hint">The frame number in an invalid entry (${e.f}) is never used.</div>`;
   else if(x.why==="badframe")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} points at frame ${e.f}, but memory only has frames 0 to ${num(r.frames-1)}.</div>`;
-  else h+=`<div>Page ${V("at",x.P)} → frame ${V("ct",x.F)}, bit <b>V</b>: <span class="res-hit">Hit</span>.</div>
-    <div>PA = ${V("ct","F")} × page size + ${V("bt","d")} = ${x.F} × ${num(page)} + ${x.d} = <b>${num(x.PA)}</b></div>`+bitRow(x.PA,r.f,r.d,"ct","bt","f","d");
+  else h+=`<div>Page ${V("at",x.P)} maps to frame ${V("ct",x.F)} with bit <b>V</b>, so the access is a <span class="res-hit">Hit</span>.</div>
+    <div>${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")} = (${x.F} × ${num(page)}) + ${x.d} = <b>${num(x.PA)}</b></div>`+bitRow(x.PA,r.f,r.d,"ct","bt","f","d");
   $("tr").innerHTML=h;
 }
 
@@ -595,15 +644,32 @@ function mapTable(map,ask){
 function renderViz(){
   if(!fres){["gantt","mmap","fq","mq","rq","note"].forEach(k=>$(k).innerHTML="");$("tlabel").textContent="";return}
   const S=fres.steps,total=fres.end,pct=x=>x/total*100,cur=S[fstep],d=D();
-  const merged=[];S.slice(0,fstep+1).forEach((s,k)=>{const m=merged[merged.length-1];if(m&&m.p===s.p&&m.e===s.s){m.e=s.e}else merged.push({p:s.p,i:s.i,s:s.s,e:s.e,a:k})});
+  const merged=[];S.slice(0,fstep+1).filter(s=>!s.init&&!s.fin).forEach((s,k)=>{const m=merged[merged.length-1];if(m&&m.p===s.p&&m.e===s.s){m.e=s.e}else merged.push({p:s.p,i:s.i,s:s.s,e:s.e,a:k})});
   const ticks=new Set([0,...merged.map(m=>m.e)]),arr={};d.procs.forEach((p,i)=>(arr[p.at]??=[]).push({id:p.id,i}));
   $("gantt").innerHTML=`<div class="arrivals">${Object.entries(arr).map(([t,l])=>`<span class="arr" style="left:${pct(+t)}%;--c:${col(l[0].i)}">${l.map(x=>x.id).join(" ")}</span>`).join("")}</div>`+
-    `<div class="bar" style="--u:${100/total}%">${merged.map((m,j)=>`<div class="seg${m.p?"":" idle"}${j===merged.length-1?" now":""}" role="button" tabindex="0" data-a="${m.a}" aria-label="${m.p||"idle"} ${m.s} to ${m.e} ms" style="left:${pct(m.s)}%;width:${pct(m.e-m.s)}%;--c:${m.p?col(m.i):"none"}">${m.e-m.s>1||m.p?m.p||"idle":""}</div>`).join("")}`+
-    `<span class="cursor" style="left:${pct(ft+.5)}%"></span>`+[...ticks].map(t=>`<span class="tick" style="left:${pct(t)}%">${t}</span>`).join("")+`</div>`;
-  $("tslice").max=total-1;$("tslice").value=ft;$("tlabel").textContent=`Time slice t = ${ft} (${ft}–${ft+1} ms)`;
-  $("mmap").innerHTML=mapTable(mapAt(fres,d.frames,ft),false);
-  $("fq").innerHTML=cur.free.length?cur.free.map((f,k)=>`<span class="chip fr${k===cur.free.length-1?" last":""}">${f}</span>`).join(""):`<span class="formula">empty, every frame is in use</span>`;
-  $("mq").innerHTML=cur.memQ.length?cur.memQ.map(id=>chipP(id,idx(id),fres.P[idx(id)].loads.length?"swapped out":"")).join(""):`<span class="formula">nobody</span>`;
+    `<div class="bar">${Array.from({length:total-1},(_,k)=>`<i class="gl" style="left:${pct(k+1)}%"></i>`).join("")}${merged.map((m,j)=>`<div class="seg${m.p?"":" idle"}${j===merged.length-1?" now":""}" role="button" tabindex="0" data-a="${m.a}" aria-label="${m.p||"idle"} ${m.s} to ${m.e} ms" style="left:${pct(m.s)}%;width:${pct(m.e-m.s)}%;--c:${m.p?col(m.i):"none"}">${m.e-m.s>1||m.p?m.p||"idle":""}</div>`).join("")}`+
+    `${cur.init||cur.fin?"":`<span class="cursor" style="left:${pct(ft+.5)}%"></span>`}`+[...ticks].map(t=>`<span class="tick" style="left:${pct(t)}%">${t}</span>`).join("")+`</div>`;
+  $("tslice").max=total;$("tslice").value=cur.init?-1:cur.fin?total:ft;
+  $("tlabel").textContent=cur.init?"Before t = 0":cur.fin?`End, t = ${total}`:`Time slice t = ${ft} (${ft}–${ft+1} ms)`;
+  const map=cur.init||cur.fin?Array.from({length:d.frames},(_,f)=>cur.free.includes(f)?"Free":null):mapAt(fres,d.frames,ft);
+  $("mmap").innerHTML=mapTable(map,false);
+  // the free-frame list drawn as a loop: free frames, then frames in use in the order they come back
+  const st=strip(fres,cur),fset=new Set(cur.free),nset=new Set(st.next?st.next.fr:[]);
+  const chip=f=>`<span class="chip fr${fset.has(f)?nset.has(f)?" take":"":nset.has(f)?" soon":" used"}">${f}</span>`;
+  const and=a=>a.length<2?`${a[0]}`:a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+  const fw=a=>`${a.length===1?"Frame":"Frames"} ${and(a)}`;
+  let say=cur.fin?"Every frame is free again.":"No process is loaded again. Freed frames rejoin the back of the list.";
+  if(st.next){const nf=st.next.fr,now=nf.filter(f=>fset.has(f)),later=nf.filter(f=>!fset.has(f)),grp=[];
+    later.forEach(f=>{const x=st.from[f],g=grp.find(g=>g.x===x);g?g.fr.push(f):grp.push({x,fr:[f]})});
+    say=`Next, ${st.next.id} ${st.next.kind==="swapin"?"is swapped back in":"is loaded"} at t = ${st.next.t} with frames ${L(nf)}. `+
+      (later.length?(now.length?`${fw(now)} ${now.length===1?"is":"are"} free now. `:"None of them is free now. ")+
+        grp.map(g=>`${fw(g.fr)} come${g.fr.length===1?"s":""} back when ${g.x.id} ${g.x.kind==="finish"?"finishes":"is swapped out"} at t = ${g.x.t}.`).join(" ")
+      :`They are the filled frames at the front of the list.`)}
+  const used=st.order.slice(cur.free.length);
+  $("fq").innerHTML=`<div class="fl"><span class="formula">Free, front to back</span><div class="fcells">${cur.free.length?cur.free.map(chip).join(""):`<span class="formula">none</span>`}</div></div>`+
+    `<div class="fl"><span class="formula">In use, in the order they come back</span><div class="fcells">${used.length?used.map(chip).join(""):`<span class="formula">none</span>`}</div></div>`+
+    `<p class="formula fqnext">${say}</p>`;
+  $("mq").innerHTML=cur.memQ.length?cur.memQ.map(id=>chipP(id,idx(id),fres.P[idx(id)].swaps.some(t=>t<=cur.s)?"swapped out":"")).join(""):`<span class="formula">nobody</span>`;
   $("rq").innerHTML=cur.ready.length?cur.ready.map(p=>chipP(p.id,p.i,`${p.rem} ms${p.run?", running":p.res?"":p.out?", swapped out":", not in memory"}`,p.run?" pick":"")).join(""):`<span class="formula">empty</span>`;
   $("note").innerHTML=cur.note;
   $("prev").disabled=$("first").disabled=fstep===0;$("next").disabled=$("last").disabled=fstep===S.length-1;
@@ -694,7 +760,8 @@ function stop(){if(timer){clearInterval(timer);timer=null;$("play").textContent=
 $("first").onclick=()=>go(0);$("prev").onclick=()=>go(fstep-1);$("next").onclick=()=>go(fstep+1);$("last").onclick=()=>go(Infinity);
 $("play").onclick=()=>{if(timer)return stop();if(fstep===fres.steps.length-1)go(0);$("play").textContent="Pause";
   timer=setInterval(()=>{if(fstep>=fres.steps.length-1)return stop();go(fstep+1)},1100)};
-$("tslice").addEventListener("input",e=>{ft=+e.target.value;fstep=fres.steps.findIndex(s=>s.s<=ft&&ft<s.e);renderViz()});
+$("tslice").addEventListener("input",e=>{const v=+e.target.value,S=fres.steps;
+  fstep=v<0?0:v>=fres.end?S.length-1:S.findIndex(s=>s.s<=v&&v<s.e);ft=S[fstep].s;if(v>=0&&v<fres.end)ft=v;renderViz()});
 const pickBar=e=>{const g=e.target.closest(".seg[data-a]");if(g)go(+g.dataset.a)};
 $("gantt").addEventListener("click",pickBar);
 $("gantt").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pickBar(e)}});
