@@ -211,7 +211,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
 
   <section class="panel">
     <h2>Terms and abbreviations</h2>
-    <div class="algo-abbr"><span><b>LA</b> Logical Address</span><span><b>PA</b> Physical Address</span><span><b>PS</b> Page Size</span><span><b>KB / MB / GB</b> 2<sup>10</sup> / 2<sup>20</sup> / 2<sup>30</sup> bytes</span><span><b>SRTF</b> Shortest Remaining Time First (preemptive SJF)</span></div>
+    <div class="algo-abbr"><span><b>LAS</b> Logical Address Space</span><span><b>PAS</b> Physical Address Space (physical memory)</span><span><b>LA</b> Logical Address</span><span><b>PA</b> Physical Address</span><span><b>PS</b> Page Size</span><span><b>KB / MB / GB</b> 2<sup>10</sup> / 2<sup>20</sup> / 2<sup>30</sup> bytes</span><span><b>SRTF</b> Shortest Remaining Time First (preemptive SJF)</span></div>
     <dl class="gloss">
       <div><dt>Page / Frame</dt><dd>Logical memory is cut into fixed-size pages, physical memory into frames of the same size. Any page can go into any free frame.</dd></div>
       <div><dt><span class="v v-at">p</span> (Page number)</dt><dd>The high bits of a logical address. It indexes the page table.<span class="gf">bits = log₂(logical address space ÷ page size)</span></dd></div>
@@ -463,8 +463,8 @@ const pid=(id,i)=>`<span class="pid"><span class="dot" style="--c:${col(i)}"></s
 const num=x=>typeof x==="number"?x.toLocaleString("en-US"):x;
 const V=(k,t)=>`<span class="v v-${k}">${t}</span>`;
 const pow=k=>`2<sup>${k}</sup>`;
-// paging badges: LA green, PA pink, address spaces neutral, sizes amber (p, d, f keep at, bt, ct)
-const MV={LA:V("tat","LA"),LAS:V("ink","logical address space"),PA:V("wt","PA"),PAS:V("ink","physical address space"),PS:V("st","PS"),ps:V("st","page size"),fs:V("st","frame size"),Pages:V("at","Pages"),Frames:V("ct","Frames")};
+// paging badges: logical side green, physical side pink, sizes amber (p, d, f keep at, bt, ct)
+const MV={LA:V("tat","LA"),LAS:V("tat","LAS"),PA:V("wt","PA"),PAS:V("wt","PAS"),PS:V("st","PS"),ps:V("st","page size"),fs:V("st","frame size"),Pages:V("at","Pages"),Frames:V("ct","Frames")};
 const L=a=>`[${a.join(", ")}]`;
 const clone=x=>JSON.parse(JSON.stringify(x));
 const ALGOS={
@@ -501,7 +501,7 @@ function renderHow(){
     title="Paging: parameters and address translation";
     const ln=(...a)=>a.map(x=>`<span class="ln">${x}</span>`).join("");
     steps=[`Write every size as a power of two.`+ln(`1 KB = ${pow(10)}, 1 MB = ${pow(20)}, 1 GB = ${pow(30)} bytes`,`128 MB = ${pow(7)} × ${pow(20)} = ${pow(27)} bytes`,`2 KB = ${pow(1)} × ${pow(10)} = ${pow(11)} = 2,048 bytes`),
-      `Count the bits. The exponent of a size is the number of bits that address it.`+ln(`${V("tat","Logical Address (LA)")} bits = log₂(${V("ink","Logical Address Space")})`,`${V("wt","Physical Address (PA)")} bits = log₂(${V("ink","Physical Address Space")})`,`${V("bt","Page Offset (d)")} bits = log₂(${V("st","Page Size (PS)")})`,`${V("at","Page Number (p)")} bits = ${MV.LA} bits − ${V("bt","d")} bits`,`${V("ct","Frame (f)")} bits = ${MV.PA} bits − ${V("bt","d")} bits`),
+      `Count the bits. The exponent of a size is the number of bits that address it.`+ln(`${V("tat","Logical Address (LA)")} bits = log₂(${V("tat","Logical Address Space (LAS)")})`,`${V("wt","Physical Address (PA)")} bits = log₂(${V("wt","Physical Address Space (PAS)")})`,`${V("bt","Page Offset (d)")} bits = log₂(${V("st","Page Size (PS)")})`,`${V("at","Page Number (p)")} bits = ${MV.LA} bits − ${V("bt","d")} bits`,`${V("ct","Frame (f)")} bits = ${MV.PA} bits − ${V("bt","d")} bits`),
       `Count the pages and frames.`+ln(`${MV.Pages} = ${MV.LAS} ÷ ${MV.PS} = ${pow("p bits")}`,`${MV.Frames} = ${MV.PAS} ÷ ${MV.PS} = ${pow("f bits")}`),
       `Split each logical address.`+ln(`${V("at","P")} = ${MV.LA} ÷ ${MV.PS}, dropping the remainder`,`${V("bt","d")} = ${MV.LA} mod ${MV.PS}`),
       `Look up page ${V("at","P")} in the page table.`+ln(`<b>Bit V</b>, a <b>Hit</b>:`,`${V("ct","F")} = the frame number in that entry`,`${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")}`,`<b>Bit I</b> or no such page, a page fault and a <b>Trap</b>:`,`${V("ct","F")} = I`,`${MV.PA} = N/A`)];
@@ -571,8 +571,8 @@ function renderTrans(){
   const st=(n,t)=>`<div class="label sec">${n}. ${t}</div>`;
   h+=st(1,"Write every size as a power of two")+
     `<div>${V("st","Page Size (PS)")} = ${pow(r.d)} = ${num(page)}</div><div class="hint">${why(pg.page)} bytes.</div>`+
-    `<div>${V("ink","Logical Address Space")} = ${pow(r.lb)}</div><div class="hint">${why(pg.las)} bytes.</div>`+
-    `<div>${V("ink","Physical Address Space")} = ${pow(r.pb)}</div><div class="hint">${why(pg.pas)} bytes.</div>`+
+    `<div>${V("tat","Logical Address Space (LAS)")} = ${pow(r.lb)}</div><div class="hint">${why(pg.las)} bytes.</div>`+
+    `<div>${V("wt","Physical Address Space (PAS)")} = ${pow(r.pb)}</div><div class="hint">${why(pg.pas)} bytes.</div>`+
     st(2,"Count the bits")+
     `<div>${MV.LA} bits = log₂(${MV.LAS}) = ${r.lb}</div><div class="hint">Every logical address is ${r.lb} bits long.</div>`+
     `<div>${V("wt","Physical Address (PA)")} bits = log₂(${MV.PAS}) = ${r.pb}</div>`+
