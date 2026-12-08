@@ -13,7 +13,8 @@
   --accent:oklch(48% .16 262); --accent-soft:oklch(95.5% .019 262); --good:oklch(50% .125 150); --good-soft:oklch(95.5% .025 150); --bad:oklch(50% .17 28); --bad-soft:oklch(95.5% .022 28);
   --on-p:#0b1016; --idle:oklch(92.4% .007 95);
   --v-st:#9a5b00; --v-ct:#b4400f; --v-at:#2b62c4; --v-bt:#6b3fc4; --v-tat:#1c7a39; --v-wt:#b3245f; --v-pr:#5c6b00;
-  --p1:#f39a6b; --p2:#6fa8ef; --p3:#6cc58a; --p4:#b993e6; --p5:#f0c94b; --p6:#ef8fae; --p7:#5cc9c9; --p8:#b5c46a;
+  --bt-now:#4b2c89; --bt-now-bg:#f1ebff; /* running burst badge: 8.9:1 */
+  --p1:#f39a6b; --p2:#6fa8ef; --p3:#6cc58a; --p4:#b98a60; --p5:#f0c94b; --p6:#ef8fae; --p7:#5cc9c9; --p8:#b5c46a;
   --body:"Cal Sans UI", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --display:var(--body); --mono:var(--body);
 }
@@ -23,6 +24,7 @@
   --ink:oklch(94.3% .004 95); --ink-2:oklch(81.1% .006 95); --muted:oklch(69.5% .008 95);
   --accent:oklch(74% .12 262); --accent-soft:oklch(29% .055 262); --good:oklch(76% .14 150); --good-soft:oklch(26% .035 150); --bad:oklch(77% .125 27); --bad-soft:oklch(26% .04 27); --idle:oklch(29.7% .007 95);
   --v-st:#f0b43c; --v-ct:#ff9a6b; --v-at:#86a9ff; --v-bt:#b99bff; --v-tat:#5cc27a; --v-wt:#ff8ab5; --v-pr:#c8d96b;
+  --bt-now:#d2bfff; --bt-now-bg:#352a52; /* running burst badge: 7.9:1 */
 }
 @font-face{font-family:"Cal Sans UI";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/cal-sans-ui-latin-wght.woff2") format("woff2")}
 *{box-sizing:border-box}
@@ -172,13 +174,15 @@ tr[data-x]{cursor:pointer}
 .seg.idle{background:var(--idle);color:var(--muted);font-weight:400}
 .seg.now{box-shadow:inset 0 -2px 0 var(--on-p)}
 .seg.idle.now{box-shadow:inset 0 -2px 0 var(--ink)}
-.cursor{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px solid var(--accent);pointer-events:none;z-index:2}
+.cursor{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px solid var(--ink);box-shadow:0 0 0 1px var(--surface);pointer-events:none;z-index:2}
 .tick{position:absolute;top:100%;transform:translateX(-50%);margin-top:4px;font:12px var(--mono);color:var(--ink)}
 .step-note{font-size:15px;min-height:2.6em}
 .step-note b{font-family:var(--mono)}
 /* memory map, laid out like the exam's two-column table */
 .mmap td.own{background:var(--c);color:var(--on-p)}
 .mmap td.own .dot{display:none}
+.mmap .rem{float:right;margin-left:8px;color:var(--v-bt);background:var(--surface);border-radius:4px;padding:0 4px;font-weight:600} /* burst count, purple like Burst; P4 is no longer purple so the two never meet */
+.mmap .rem.now{box-shadow:0 0 0 1.5px var(--ink);background:var(--bt-now-bg);color:var(--bt-now)} /* the running process's count: ink ring, black in light and white in dark */
 .mmap td.free{color:var(--muted)}
 .mmap td:nth-child(3),.mmap th:nth-child(3){border-left:1px solid var(--line)}
 .viz-grid{display:flex;flex-wrap:wrap;gap:16px;align-items:start}
@@ -634,11 +638,12 @@ const relock=()=>mode==="paging"?lockTrans():lockViz();
 let rz=0;addEventListener("resize",()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(relock)});
 const chipP=(id,i,small,cls="")=>`<span class="chip${cls}"><span class="dot" style="--c:${col(i)}"></span>${id}${small?` <small>${small}</small>`:""}</span>`;
 const idx=id=>D().procs.findIndex(p=>p.id===id);
-function mapTable(map,ask){
+// rem: remaining burst by process id, shown next to the owner in the step-by-step map
+function mapTable(map,ask,rem={},run=null){
   const h=Math.ceil(map.length/2),ids=D().procs.map(p=>p.id);
   const cell=f=>{if(f>=map.length)return "<td></td><td></td>";const o=map[f],i=o&&o!=="Free"?idx(o):-1;
     if(ask&&o!==null)return `<td class="num">${f}</td><td class="practice"><select data-ans="${o}" data-kind="text" aria-label="Frame ${f} allocated to"><option value=""></option>${ids.map(x=>`<option>${x}</option>`).join("")}<option>Free</option></select></td>`;
-    return `<td class="num">${f}</td><td class="${i>=0?"own":"free"}" style="--c:${i>=0?col(i):"none"}">${o===null?"(OS)":i>=0?pid(o,i):"Free"}</td>`};
+    return `<td class="num">${f}</td><td class="${i>=0?"own":"free"}" style="--c:${i>=0?col(i):"none"}">${o===null?"(OS)":i>=0?pid(o,i)+(rem[o]?` <small class="rem${o===run?" now":""}">${rem[o]}</small>`:""):"Free"}</td>`};
   return `<thead><tr><th class="num">Frame</th><th>Allocated to</th><th class="num">Frame</th><th>Allocated to</th></tr></thead><tbody>`+[...Array(h)].map((_,r)=>`<tr>${cell(r)}${cell(r+h)}</tr>`).join("")+"</tbody>";
 }
 function renderViz(){
@@ -652,7 +657,10 @@ function renderViz(){
   $("tslice").max=total;$("tslice").value=cur.init?-1:cur.fin?total:ft;
   $("tlabel").textContent=cur.init?"Before t = 0":cur.fin?`End, t = ${total}`:`Time slice t = ${ft} (${ft}–${ft+1} ms)`;
   const map=cur.init||cur.fin?Array.from({length:d.frames},(_,f)=>cur.free.includes(f)?"Free":null):mapAt(fres,d.frames,ft);
-  $("mmap").innerHTML=mapTable(map,false);
+  // a step can span several ms; count the running process down to the slider's slice
+  const remAt=p=>p.rem-(p.run?ft-cur.s:0);
+  // burst still to run at the start of this slice, so P1 with a burst of 11 counts 11 down to 1
+  $("mmap").innerHTML=mapTable(map,false,Object.fromEntries(cur.ready.map(p=>[p.id,remAt(p)])),cur.p);
   // the free-frame list drawn as a loop: free frames, then frames in use in the order they come back
   const st=strip(fres,cur),fset=new Set(cur.free),nset=new Set(st.next?st.next.fr:[]);
   const chip=f=>`<span class="chip fr${fset.has(f)?nset.has(f)?" take":"":nset.has(f)?" soon":" used"}">${f}</span>`;
@@ -670,7 +678,7 @@ function renderViz(){
     `<div class="fl"><span class="formula">In use, in the order they come back</span><div class="fcells">${used.length?used.map(chip).join(""):`<span class="formula">none</span>`}</div></div>`+
     `<p class="formula fqnext">${say}</p>`;
   $("mq").innerHTML=cur.memQ.length?cur.memQ.map(id=>chipP(id,idx(id),fres.P[idx(id)].swaps.some(t=>t<=cur.s)?"swapped out":"")).join(""):`<span class="formula">nobody</span>`;
-  $("rq").innerHTML=cur.ready.length?cur.ready.map(p=>chipP(p.id,p.i,`${p.rem} ms${p.run?", running":p.res?"":p.out?", swapped out":", not in memory"}`,p.run?" pick":"")).join(""):`<span class="formula">empty</span>`;
+  $("rq").innerHTML=cur.ready.length?cur.ready.map(p=>chipP(p.id,p.i,`${remAt(p)} ms${p.run?", running":p.res?"":p.out?", swapped out":", not in memory"}`,p.run?" pick":"")).join(""):`<span class="formula">empty</span>`;
   $("note").innerHTML=cur.note;
   $("prev").disabled=$("first").disabled=fstep===0;$("next").disabled=$("last").disabled=fstep===S.length-1;
 }
