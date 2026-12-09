@@ -111,6 +111,8 @@ sup{line-height:0} /* a superscript must not make its line taller than the rows 
 .how{display:grid;gap:12px}
 .how ol{margin:0;padding-left:20px;display:grid;gap:16px}
 .eq .sec{margin-top:14px} /* numbered step label in the translation panel */
+.eq .split{border-top:1px solid var(--line);padding:14px 14px 0;margin-inline:-14px} /* the rule runs edge to edge across the card */
+.eq .sec~div.in2{padding-left:48px} /* step 4 working sits one level under its logical address */
 .eq .sec~:not(.sec){padding-left:16px} /* indent each step's content under its number */
 .ln{display:block;padding-left:12px} /* one variable per line */
 /* a label to the right of a result, its arrow pointing back at the number it names */
@@ -167,7 +169,7 @@ tr[data-x]{cursor:pointer}
 .bgrp{display:inline-flex;border-radius:5px;padding:3px 4px;background:color-mix(in srgb,var(--c) 13%,transparent);color:var(--c);font:600 15px var(--mono);letter-spacing:0}
 .bgrp i{font-style:normal;width:.68em;text-align:center}
 .bcap{font:600 12px var(--body);letter-spacing:.04em;color:var(--muted)}
-.eq{display:grid;gap:6px;font-size:18px;font-weight:500}
+.eq{display:grid;gap:6px;align-content:start;font-size:18px;font-weight:500} /* rows keep their height when the locked min-height leaves room */
 .eq .hint{font-size:13px;color:var(--muted);font-weight:400;margin-top:-4px}
 .res-hit{color:var(--good);font-weight:600}
 .res-trap{color:var(--bad);font-weight:600}
@@ -215,7 +217,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
 .sum>div>span:first-child{font-weight:500}
 .calc td input[type=number]{width:72px}
 @media (max-width:1100px){.panel{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:640px){.panel{padding:12px}th,td{padding-inline:6px}.gloss{grid-template-columns:minmax(0,1fr)}.spec>span:first-child{min-width:100%}}
+@media (max-width:640px){.panel{padding:12px}.eq .split{padding-inline:12px;margin-inline:-12px}th,td{padding-inline:6px}.gloss{grid-template-columns:minmax(0,1fr)}.spec>span:first-child{min-width:100%}}
 </style>
 
 <main>
@@ -614,11 +616,11 @@ function renderTrans(){
   const x=r.rows[tstep],page=bytes(pg.page),las=bytes(pg.las),e=pg.table[x.P];
   // "2 KB = 2^1 × 2^10 = 2^11": where each power of two comes from
   const why=([v,u])=>{const k=log2(v*UNITS[u]);return u==="B"?`${num(v)} B = ${pow(k)}`:`${num(v)} ${u} = ${pow(log2(v))} × ${pow(log2(UNITS[u]))} = ${pow(k)}`};
-  let h=`<span class="label">Address ${tstep+1} of ${r.rows.length}</span><div>${V("tat","Logical Address (LA)")} = <b>${num(x.la)}</b></div>`;
-  if(x.why==="out")return $("tr").innerHTML=h+`<div class="res-trap">${num(x.la)} is outside the logical address space, which runs from 0 to ${num(las-1)}. The access traps.</div>`;
+  const at=`Address ${tstep+1} of ${r.rows.length}`,la=`<div>${V("tat","Logical Address (LA)")} = <b>${num(x.la)}</b></div>`;
+  if(x.why==="out")return $("tr").innerHTML=`<span class="label">${at}</span>`+la+`<div class="res-trap">${num(x.la)} is outside the logical address space, which runs from 0 to ${num(las-1)}. The access traps.</div>`;
   // sections follow the five How to answer steps
   const st=(n,t)=>`<div class="label sec">${n}. ${t}</div>`;
-  h+=st(1,"Write every size as a power of two")+
+  let h=st(1,"Write every size as a power of two")+
     `<div>${MV.LAS} = ${why(pg.las)}${ann("tat","LAS bits")}</div>`+
     `<div>${MV.PAS} = ${why(pg.pas)}${ann("wt","PAS bits")}</div>`+
     `<div>${MV.PS} = ${why(pg.page)}${ann("bt","Page Offset (d) bits")}</div>`+
@@ -628,10 +630,11 @@ function renderTrans(){
     st(3,"Count the pages and frames")+
     `<div>${MV.Pages} = ${MV.LAS} ÷ ${MV.PS} = ${pow(r.lb)} ÷ ${pow(r.d)} = ${pow(r.p)} = ${num(r.pages)}</div>`+
     `<div>${MV.Frames} = ${MV.PAS} ÷ ${MV.PS} = ${pow(r.pb)} ÷ ${pow(r.d)} = ${pow(r.f)} = ${num(r.frames)}</div>`+
-    st(4,"Split the logical address")+
-    `<div>${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)}</div>`+
+    // steps 1 to 3 are the same for every address: a rule sets off the part that changes per address
+    `<div class="label sec split">4. Split the logical address – ${at}</div>`+la+
+    `<div class="in2">${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)}</div>`+
     // long division: P is the quotient, d the remainder
-    `<div><div class="ldiv"><span class="c2">${V("at",x.P)}</span>${ann("at","Page Number (P)")}`+
+    `<div class="in2"><div class="ldiv"><span class="c2">${V("at",x.P)}</span>${ann("at","Page Number (P)")}`+
     `<span class="dv">${V("st",num(page))}</span><span class="c2 dd">${V("tat",num(x.la))}</span><span></span>`+
     `<span class="c2 sub">− ${num(x.P*page)}</span><span></span>`+
     `<span class="c2">${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}</div></div>`;
