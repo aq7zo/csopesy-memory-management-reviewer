@@ -478,6 +478,7 @@ const col=i=>`var(--p${i%8+1})`;
 const pid=(id,i)=>`<span class="pid"><span class="dot" style="--c:${col(i)}"></span>${id}</span>`;
 const num=x=>typeof x==="number"?x.toLocaleString("en-US"):x;
 const V=(k,t)=>`<span class="v v-${k}">${t}</span>`;
+const ann=(k,t)=>`<span class="ann v-${k}">${t}</span>`; // label whose arrow points back at the value before it
 const pow=k=>`2<sup>${k}</sup>`;
 // paging badges: logical side green, physical side pink, sizes amber (p, d, f keep at, bt, ct)
 const MV={LA:V("tat","LA"),LAS:V("tat","LAS"),PA:V("wt","PA"),PAS:V("wt","PAS"),PS:V("st","PS"),ps:V("st","page size"),fs:V("st","frame size"),Pages:V("at","Pages"),Frames:V("ct","Frames")};
@@ -516,11 +517,16 @@ function renderHow(){
   if(mode==="paging"){
     title="Paging: parameters and address translation";
     const ln=(...a)=>a.map(x=>`<span class="ln">${x}</span>`).join("");
-    steps=[`Write every size as a power of two.`+ln(`1 KB = ${pow(10)}, 1 MB = ${pow(20)}, 1 GB = ${pow(30)} bytes`,`128 MB = ${pow(7)} × ${pow(20)} = ${pow(27)} bytes`,`2 KB = ${pow(1)} × ${pow(10)} = ${pow(11)} = 2,048 bytes`),
-      `Count the bits. The exponent of a size is the number of bits that address it.`+ln(`${V("tat","Logical Address (LA)")} bits = log₂(${V("tat","Logical Address Space (LAS)")})`,`${V("wt","Physical Address (PA)")} bits = log₂(${V("wt","Physical Address Space (PAS)")})`,`${V("bt","Page Offset (d)")} bits = log₂(${V("st","Page Size (PS)")})`,`${V("at","Page Number (p)")} bits = ${MV.LA} bits − ${V("bt","d")} bits`,`${V("ct","Frame (f)")} bits = ${MV.PA} bits − ${V("bt","d")} bits`),
+    steps=[`Write every size as a power of two. The exponent is the number of bits.`+ln(`1 KB = ${pow(10)}, 1 MB = ${pow(20)}, 1 GB = ${pow(30)} bytes`,
+        `${MV.LAS} = 128 MB = ${pow(7)} × ${pow(20)} = ${pow(27)}${ann("tat","LAS bits")}`,
+        `${MV.PAS} = 512 MB = ${pow(9)} × ${pow(20)} = ${pow(29)}${ann("wt","PAS bits")}`,
+        `${MV.PS} = 2 KB = ${pow(1)} × ${pow(10)} = ${pow(11)}${ann("bt","Page Offset (d) bits")}`),
+      `Count the bits.`+ln(`${V("at","p")} bits = ${MV.LAS} bits − ${V("bt","d")} bits`,`${V("ct","f")} bits = ${MV.PAS} bits − ${V("bt","d")} bits`),
       `Count the pages and frames.`+ln(`${MV.Pages} = ${MV.LAS} ÷ ${MV.PS} = ${pow("p bits")}`,`${MV.Frames} = ${MV.PAS} ÷ ${MV.PS} = ${pow("f bits")}`),
-      `Split each logical address.`+ln(`${V("at","P")} = ${MV.LA} ÷ ${MV.PS}, dropping the remainder`,`${V("bt","d")} = ${MV.LA} mod ${MV.PS}`),
-      `Look up page ${V("at","P")} in the page table.`+ln(`<b>Bit V</b>, a <b>Hit</b>:`,`${V("ct","F")} = the frame number in that entry`,`${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")}`,`<b>Bit I</b> or no such page, a page fault and a <b>Trap</b>:`,`${V("ct","F")} = I`,`${MV.PA} = N/A`)];
+      `Split each logical address.`+ln(`${MV.LA} ÷ ${MV.PS}, dropping the remainder = ${V("at","P")}${ann("at","Page Number (P)")}`,`${MV.LA} mod ${MV.PS} = ${V("bt","d")}${ann("bt","Page Offset (d)")}`),
+      `Look up page ${V("at","P")} in the page table.`+ln(`<b>Bit V</b>, a <b>Hit</b>:`,`${V("ct","F")} = the frame number in that entry`,
+        `(${V("ct","F")} × ${MV.PS}) + ${V("bt","d")} = ${MV.PA}${ann("wt","Physical Address (PA)")}`,
+        `<b>Bit I</b> or no such page, a page fault and a <b>Trap</b>:`,`${V("ct","F")} = I`,`${MV.PA} = N/A`)];
     rule="The frame number replaces the page number. The offset is copied across unchanged.";
   }else{
     title=`${MODES[mode]} with ${a.full}${algo==="rr"?`, quantum ${q} ms`:""}`;
@@ -581,7 +587,6 @@ function renderTrans(){
   const x=r.rows[tstep],page=bytes(pg.page),las=bytes(pg.las),e=pg.table[x.P];
   // "2 KB = 2^1 × 2^10 = 2^11": where each power of two comes from
   const why=([v,u])=>{const k=log2(v*UNITS[u]);return u==="B"?`${num(v)} B = ${pow(k)}`:`${num(v)} ${u} = ${pow(log2(v))} × ${pow(log2(UNITS[u]))} = ${pow(k)}`};
-  const ann=(k,t)=>`<span class="ann v-${k}">${t}</span>`;
   let h=`<span class="label">Address ${tstep+1} of ${r.rows.length}</span><div>${V("tat","Logical Address (LA)")} = <b>${num(x.la)}</b></div>`;
   if(x.why==="out")return $("tr").innerHTML=h+`<div class="res-trap">${num(x.la)} is outside the logical address space, which runs from 0 to ${num(las-1)}. The access traps.</div>`;
   // sections follow the five How to answer steps
