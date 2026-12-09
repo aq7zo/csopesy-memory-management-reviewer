@@ -113,6 +113,18 @@ sup{line-height:0} /* a superscript must not make its line taller than the rows 
 .eq .sec{margin-top:14px} /* numbered step label in the translation panel */
 .eq .sec~:not(.sec){padding-left:16px} /* indent each step's content under its number */
 .ln{display:block;padding-left:12px} /* one variable per line */
+/* a label to the right of a result, its arrow pointing back at the number it names */
+.ann{margin-left:8px;font-size:13px;font-weight:600;color:var(--c,var(--muted));white-space:nowrap}
+.ann::before{content:"⟵ "}
+sup+.ann{vertical-align:.55em} /* level with the exponent it points at */
+/* long division: quotient on top, divisor ) dividend, product, remainder */
+.ldiv{display:inline-grid;grid-template-columns:auto auto auto;align-items:center;font-variant-numeric:tabular-nums;margin:6px 0 4px}
+.ldiv>*{padding:2px 0}
+.ldiv .c2{grid-column:2;text-align:right;padding-left:14px;padding-right:4px}
+.ldiv .dv{grid-column:1;text-align:right;padding-right:2px}
+.ldiv .dd{border-top:2px solid var(--ink);border-left:2px solid var(--ink);border-top-left-radius:10px}
+.ldiv .sub{border-bottom:1px solid var(--ink)}
+.ldiv .ann{grid-column:3}
 .rule{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
 .err{color:var(--bad);font-size:14px}
 .v{--c:var(--ink);color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border-radius:4px;padding:0 4px;font-weight:600;letter-spacing:0;white-space:nowrap}
@@ -569,26 +581,28 @@ function renderTrans(){
   const x=r.rows[tstep],page=bytes(pg.page),las=bytes(pg.las),e=pg.table[x.P];
   // "2 KB = 2^1 × 2^10 = 2^11": where each power of two comes from
   const why=([v,u])=>{const k=log2(v*UNITS[u]);return u==="B"?`${num(v)} B = ${pow(k)}`:`${num(v)} ${u} = ${pow(log2(v))} × ${pow(log2(UNITS[u]))} = ${pow(k)}`};
+  const ann=(k,t)=>`<span class="ann v-${k}">${t}</span>`;
   let h=`<span class="label">Address ${tstep+1} of ${r.rows.length}</span><div>${V("tat","Logical Address (LA)")} = <b>${num(x.la)}</b></div>`;
   if(x.why==="out")return $("tr").innerHTML=h+`<div class="res-trap">${num(x.la)} is outside the logical address space, which runs from 0 to ${num(las-1)}. The access traps.</div>`;
   // sections follow the five How to answer steps
   const st=(n,t)=>`<div class="label sec">${n}. ${t}</div>`;
   h+=st(1,"Write every size as a power of two")+
-    `<div>${V("st","Page Size (PS)")} = ${pow(r.d)} = ${num(page)}</div><div class="hint">${why(pg.page)} bytes.</div>`+
-    `<div>${V("tat","Logical Address Space (LAS)")} = ${pow(r.lb)}</div><div class="hint">${why(pg.las)} bytes.</div>`+
-    `<div>${V("wt","Physical Address Space (PAS)")} = ${pow(r.pb)}</div><div class="hint">${why(pg.pas)} bytes.</div>`+
+    `<div>${MV.LAS} = ${why(pg.las)}${ann("tat","LAS bits")}</div>`+
+    `<div>${MV.PAS} = ${why(pg.pas)}${ann("wt","PAS bits")}</div>`+
+    `<div>${MV.PS} = ${why(pg.page)}${ann("bt","Page Offset (d) bits")}</div>`+
     st(2,"Count the bits")+
-    `<div>${MV.LA} bits = log₂(${MV.LAS}) = ${r.lb}</div><div class="hint">Every logical address is ${r.lb} bits long.</div>`+
-    `<div>${V("wt","Physical Address (PA)")} bits = log₂(${MV.PAS}) = ${r.pb}</div>`+
-    `<div>${V("bt","Page Offset (d)")} bits = log₂(${MV.PS}) = ${r.d}</div><div class="hint">The low ${r.d} bits pick one of the ${num(page)} bytes inside a page.</div>`+
-    `<div>${V("at","Page Number (p)")} bits = ${MV.LA} bits − ${V("bt","d")} bits = ${r.lb} − ${r.d} = ${r.p}</div><div class="hint">The high ${r.p} bits are the page number.</div>`+
-    `<div>${V("ct","Frame (f)")} bits = ${MV.PA} bits − ${V("bt","d")} bits = ${r.pb} − ${r.d} = ${r.f}</div>`+
+    `<div>${V("at","p")} bits = ${MV.LAS} bits − ${V("bt","d")} bits = ${r.lb} − ${r.d} = ${r.p}</div>`+
+    `<div>${V("ct","f")} bits = ${MV.PAS} bits − ${V("bt","d")} bits = ${r.pb} − ${r.d} = ${r.f}</div>`+
     st(3,"Count the pages and frames")+
     `<div>${MV.Pages} = ${MV.LAS} ÷ ${MV.PS} = ${pow(r.lb)} ÷ ${pow(r.d)} = ${pow(r.p)} = ${num(r.pages)}</div>`+
     `<div>${MV.Frames} = ${MV.PAS} ÷ ${MV.PS} = ${pow(r.pb)} ÷ ${pow(r.d)} = ${pow(r.f)} = ${num(r.frames)}</div>`+
     st(4,"Split the logical address")+
-    `<div>${V("at","P")} = ${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)} = ${V("at",x.P)}</div><div class="hint">Drop the remainder.</div>`+
-    `<div>${V("bt","d")} = ${MV.LA} mod ${MV.PS} = ${num(x.la)} mod ${num(page)} = ${V("bt",x.d)}</div>`;
+    `<div>${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)}</div>`+
+    // long division: P is the quotient, d the remainder
+    `<div><div class="ldiv"><span class="c2">${V("at",x.P)}</span>${ann("at","Page Number (P)")}`+
+    `<span class="dv">${V("st",num(page))}</span><span class="c2 dd">${V("tat",num(x.la))}</span><span></span>`+
+    `<span class="c2 sub">− ${num(x.P*page)}</span><span></span>`+
+    `<span class="c2">${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}</div></div>`;
   h+=bitRow(x.la,r.p,r.d,"at","bt","p","d");
   const row=document.querySelector(`#pt tr[data-pg="${x.P}"]`);if(row)row.classList.add("hl");
   h+=st(5,`Look up page ${x.P} in the page table`);
@@ -596,7 +610,11 @@ function renderTrans(){
   else if(x.why==="invalid")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P}'s entry is marked <b>I</b>. The page is not in memory, so the hardware raises a page fault. ${V("ct","F")} = I, ${MV.PA} = N/A.</div><div class="hint">The frame number in an invalid entry (${e.f}) is never used.</div>`;
   else if(x.why==="badframe")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} points at frame ${e.f}, but memory only has frames 0 to ${num(r.frames-1)}.</div>`;
   else h+=`<div>Page ${V("at",x.P)} maps to frame ${V("ct",x.F)} with bit <b>V</b>, so the access is a <span class="res-hit">Hit</span>.</div>
-    <div>${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")} = (${x.F} × ${num(page)}) + ${x.d} = <b>${num(x.PA)}</b></div>`+bitRow(x.PA,r.f,r.d,"ct","bt","f","d");
+    <div>${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")}</div>`+
+    // the sum written out like the long division above: each part labelled by an arrow
+    `<div><div class="ldiv"><span class="c2">${V("ct",x.F)} × ${V("st",num(page))} = ${num(x.F*page)}</span>${ann("ct","Frame (F) × Page Size (PS)")}`+
+    `<span class="c2 sub">+ ${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}`+
+    `<span class="c2"><b>${num(x.PA)}</b></span>${ann("wt","Physical Address (PA)")}</div></div>`+bitRow(x.PA,r.f,r.d,"ct","bt","f","d");
   $("tr").innerHTML=h;
 }
 
