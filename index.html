@@ -317,7 +317,8 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
           <div><span class="qlbl">Memory map</span><div class="scroll"><table class="mmap" id="mmap"></table></div></div>
           <div class="queues">
             <span class="qlbl">Free-frame list</span><div class="fstrip" id="fq"></div>
-            <span class="qlbl">Waiting for memory (first → last)</span><div class="chips" id="mq"></div>
+            <span class="qlbl" id="mq-l">Waiting for memory (first → last)</span><div class="chips" id="mq"></div>
+            <span class="qlbl" id="bs-l">Backing store (swapped out)</span><div class="chips" id="bs"></div>
             <span class="qlbl">Ready for the CPU</span><div class="chips" id="rq"></div>
           </div>
         </div>
@@ -336,6 +337,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
       <div class="sum" id="fasum"></div>
       <div class="row"><h3>Memory map by time slice</h3><input type="number" id="aslice" min="0" aria-label="Time slice for the memory map"></div>
       <div class="scroll"><table class="mmap" id="amap"></table></div>
+      <div class="scroll"><table class="mmap" id="abs"></table></div>
     </section>
     </div>
   </div>
@@ -353,12 +355,13 @@ const ICON=d=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="non
 
 /* ---------- simulation ---------- */
 const UNITS={B:1,KB:1024,MB:1024**2,GB:1024**3};
-// the three exam sets, also used by sim.test.js
+// the exam sets, also used by sim.test.js
 const EXAMS={
   paging:{las:[128,"MB"],pas:[512,"MB"],page:[2,"KB"],
     table:[[8,1],[20,1],[12,1],[11,1],[15,1],[9,0],[4,1],[1,1]].map(([f,v])=>({f,v:!!v})),addrs:[4100,10245,2048,14340]},
   swap:{frames:8,free:[2,3,7,6,0,1,4,5],slice:12,procs:[[0,8],[3,4],[7,11],[9,8],[11,3]]},
-  wait:{frames:14,free:[7,8,9,2,3,4,5,10,11,0,1,6,12,13],slice:8,procs:[[0,11],[1,6],[2,7],[3,2],[4,4]]}
+  wait:{frames:14,free:[7,8,9,2,3,4,5,10,11,0,1,6,12,13],slice:8,procs:[[0,11],[1,6],[2,7],[3,2],[4,4]]},
+  lru:{frames:12,free:[5,6,7,0,1,2,3,4,8,9,10,11],slice:6,procs:[[0,7],[1,10],[3,3],[4,5],[5,2]]}
 };
 const mkProcs=list=>list.map(([at,bt],i)=>({id:"P"+(i+1),at,bt,pages:4,pr:i+1}));
 const log2=x=>{const k=Math.log2(x);return x>0&&Number.isInteger(k)?k:null};
@@ -391,18 +394,34 @@ function paging({las,pas,page,table,addrs}){
       swap mode: any arrived process can be picked; if it is not in memory, the oldest waiting process in memory
       (waiting longest without the CPU, then earlier arrival) is swapped out until the pick fits.
       The swapped-out process rejoins the back of the memory queue.
+   lru mode (swap with Least Recently Used): step 2 never waits. An arrival that doesn't fit swaps out the least recently
+      used process in memory (last time slice it ran, or its load time if it hasn't run yet) until it fits. A swapped-out
+      process stays in the backing store, even when frames free up, until the scheduler picks it; then it is swapped back
+      in, swapping out the least recently used process again if needed.
    Ties follow the CPU reviewer: earlier arrival, then lower process number; RR re-queues after new arrivals. */
 const CMP={fcfs:(a,b)=>a.at-b.at||a.i-b.i,sjf:(a,b)=>a.bt-b.bt||a.at-b.at||a.i-b.i,prio:(a,b)=>a.pr-b.pr||a.at-b.at||a.i-b.i};
-function allocate(ps,{free,swap,algo,q=2}){
-  const P=ps.map((p,i)=>({...p,i,rem:p.bt,first:null,ct:null,runs:[],fr:null,loads:[],swaps:[],since:p.at})),n=P.length,steps=[];
-  const F=[...free],memQ=[],Q=[],ev=[];let cur=null,used=0,done=0;
-  if(!n)return{P,steps,ev,free:F,last:null,end:0};
+function allocate(ps,{free,swap,lru=false,algo,q=2}){
+  if(lru)swap=true;
+  const P=ps.map((p,i)=>({...p,i,rem:p.bt,first:null,ct:null,runs:[],fr:null,loads:[],swaps:[],since:p.at,lu:null})),n=P.length,steps=[];
+  const F=[...free],memQ=[],out=[],Q=[],ev=[];let cur=null,used=0,done=0;
+  if(!n)return{P,steps,ev,free:F,last:null,end:0,lru};
   const B=p=>`<b>${p.id}</b>`,L=a=>`[${a.join(", ")}]`;
   const limit=Math.max(...P.map(p=>p.at))+P.reduce((a,p)=>a+p.bt,0)+1;
-  const load=(p,t,notes)=>{p.fr=F.splice(0,p.pages);p.loads.push({t,frames:p.fr});ev.push({t,kind:p.swaps.length?"swapin":"load",id:p.id,fr:p.fr});memQ.splice(memQ.indexOf(p),1);
-    notes.push(`${B(p)} ${p.swaps.length?"is swapped back in":"is loaded"} into frames ${L(p.fr)}, taken from the front of the free-frame list.`)};
+  const load=(p,t,notes)=>{p.fr=F.splice(0,p.pages);p.loads.push({t,frames:p.fr});ev.push({t,kind:p.swaps.length?"swapin":"load",id:p.id,fr:p.fr});
+    if(memQ.includes(p))memQ.splice(memQ.indexOf(p),1);if(out.includes(p))out.splice(out.indexOf(p),1);if(p.first===null)p.lu=t;
+    notes.push(`${B(p)} ${p.swaps.length?"is swapped back":"is loaded"} into frames ${L(p.fr)}, taken from the front of the free-frame list.`)};
   const release=(p,t,kind)=>{const fr=p.fr;F.push(...fr);p.fr=null;ev.push({t,kind,id:p.id,fr});return fr};
   const admit=(t,notes)=>{while(memQ.length&&F.length>=memQ[0].pages)load(memQ[0],t,notes)};
+  // least recently used process in memory, other than skip; the running process only on a tie it can't avoid
+  const lruOf=skip=>P.filter(x=>x.fr&&x!==skip).sort((a,b)=>a.lu-b.lu||(a===cur)-(b===cur)||a.at-b.at||a.i-b.i)[0];
+  const swapOut=(v,t,notes,why)=>{const fr=release(v,t,"swap");v.swaps.push(t);out.push(v);
+    notes.push(`${why} ${B(v)} is <b>swapped out</b> to the backing store: frames ${L(fr)} go to the back of the free-frame list.`);
+    if(v===cur){if(algo==="rr")Q.push(cur);cur=null}};
+  const lruWhy=v=>`The least recently used process in memory is ${B(v)} (${v.first===null?`loaded at t = ${v.lu}, not run yet`:`last ran in time slice ${v.lu}`}), so`;
+  const admitLRU=(t,notes)=>{while(memQ.length){const p=memQ[0];
+    if(F.length<p.pages)notes.push(`${B(p)} arrives and needs ${p.pages} frames, but ${F.length?`only ${F.length} ${F.length===1?"is":"are"}`:"none are"} free.`);
+    while(F.length<p.pages){const v=lruOf(p);if(!v)break;swapOut(v,t,notes,lruWhy(v))}
+    if(F.length<p.pages)break;load(p,t,notes)}};
   const why={fcfs:p=>`it arrived first (AT ${p.at})`,sjf:p=>`it has the shortest burst (BT ${p.bt})`,prio:p=>`it has the highest priority (Pr ${p.pr})`,
     srtf:p=>`it has the least remaining time (${p.rem} ms)`,rr:()=>"it is at the front of the ready queue"}[algo];
   for(let t=0;;t++){
@@ -412,7 +431,7 @@ function allocate(ps,{free,swap,algo,q=2}){
     const arrived=P.filter(p=>p.at===t);
     arrived.forEach(p=>{memQ.push(p);if(algo==="rr")Q.push(p)});
     if(algo==="rr"&&cur&&used===q){notes.push(`${B(cur)} used up its ${q} ms quantum and goes to the back of the ready queue.`);cur.since=t;Q.push(cur);cur=null}
-    const freeBefore=F.length;admit(t,notes);
+    const freeBefore=F.length;lru?admitLRU(t,notes):admit(t,notes);
     arrived.filter(p=>!p.fr).forEach(p=>notes.push(`${B(p)} arrives and needs ${p.pages} frames, but ${memQ[0]===p?`only ${F.length} ${F.length===1?"is":"are"} free`:"others are already waiting for memory"}, so it waits for memory.`));
     arrived.filter(p=>p.fr&&!notes.some(x=>x.startsWith(`<b>${p.id}</b> arrives`))).forEach(p=>notes.unshift(`${B(p)} arrives.`));
     if(done===n){if(notes.length)steps[steps.length-1].note+=` At t = ${t}: `+notes.join(" ");break}
@@ -424,9 +443,11 @@ function allocate(ps,{free,swap,algo,q=2}){
     if(pick!==cur&&cur){notes.push(`${B(pick)} (${pick.rem} left) is shorter than ${cur.id} (${cur.rem} left), so it <b>preempts</b> ${cur.id}.`);cur.since=t}
     if(pick&&!pick.fr){
       while(F.length<pick.pages){
+        const lack=`The CPU wants ${B(pick)}, which is ${out.includes(pick)?"in the backing store":"not in memory"}, and ${F.length?`only ${F.length} ${F.length===1?"frame is":"frames are"}`:"no frames are"} free.`;
+        if(lru){const v=lruOf(pick);if(!v)break;swapOut(v,t,notes,`${lack} ${lruWhy(v)}`);continue}
         const v=P.filter(x=>x.fr&&x!==pick).sort((a,b)=>a.since-b.since||a.at-b.at||a.i-b.i)[0];if(!v)break;
-        const fr=release(v,t,"swap");v.swaps.push(t);memQ.push(v);
-        notes.push(`The CPU wants ${B(pick)}, which is not in memory, and only ${F.length-fr.length} ${F.length-fr.length===1?"frame is":"frames are"} free. The oldest waiting process in memory, ${B(v)} (waiting since t = ${v.since}), is <b>swapped out</b>: frames ${L(fr)} go to the back of the free-frame list.`);
+        const fr=release(v,t,"swap");v.swaps.push(t);memQ.push(v);out.push(v);
+        notes.push(`${lack} The oldest waiting process in memory, ${B(v)} (waiting since t = ${v.since}), is <b>swapped out</b>: frames ${L(fr)} go to the back of the free-frame list.`);
       }
       load(pick,t,notes);admit(t,notes);
     }
@@ -436,20 +457,20 @@ function allocate(ps,{free,swap,algo,q=2}){
         if(best&&!best.fr)notes.push(`${B(best)} would go first, but it is not in memory yet, so it can't run.`)}}
     cur=pick;
     const held={};P.forEach(p=>{if(p.fr)held[p.id]=[...p.fr]});
-    const sig=(cur?cur.id:"")+"|"+F.join()+"|"+memQ.map(x=>x.id).join(),last=steps[steps.length-1];
+    const sig=(cur?cur.id:"")+"|"+F.join()+"|"+memQ.map(x=>x.id).join()+"|"+out.map(x=>x.id).join(),last=steps[steps.length-1];
     if(last&&!notes.length&&last.sig===sig)last.e=t+1;
-    else steps.push({s:t,e:t+1,p:cur?cur.id:null,i:cur?cur.i:0,sig,held,free:[...F],memQ:memQ.map(x=>x.id),
+    else steps.push({s:t,e:t+1,p:cur?cur.id:null,i:cur?cur.i:0,sig,held,free:[...F],memQ:memQ.map(x=>x.id),out:out.map(x=>x.id),
       ready:ready.map(p=>({id:p.id,i:p.i,rem:p.rem,res:!!p.fr,out:p.swaps.length>0,run:p===cur})),
       note:`t = ${t}: `+(notes.length?notes.join(" ")+" ":"")+(cur?`${B(cur)} runs (${cur.rem} ms left).`:"Nothing in memory can run, so the CPU sits <b>idle</b>.")});
-    if(cur){if(cur.first===null)cur.first=t;const r=cur.runs[cur.runs.length-1];if(r&&r[1]===t)r[1]=t+1;else cur.runs.push([t,t+1]);
+    if(cur){if(cur.first===null)cur.first=t;cur.lu=t;const r=cur.runs[cur.runs.length-1];if(r&&r[1]===t)r[1]=t+1;else cur.runs.push([t,t+1]);
       cur.rem--;used++;if(!cur.rem){cur.ct=t+1;done++}}
   }
-  steps.unshift({s:0,e:0,init:true,p:null,i:0,held:{},free:[...free],memQ:[],ready:[],
+  steps.unshift({s:0,e:0,init:true,p:null,i:0,held:{},free:[...free],memQ:[],out:[],ready:[],
     note:`Before t = 0: no process has arrived, so memory is empty and every frame on the free-frame list is free.`});
   const end=steps[steps.length-1].e,lastP=P.reduce((a,b)=>b.ct>a.ct?b:a);
-  steps.push({s:end,e:end,fin:true,p:null,i:0,held:{},free:[...F],memQ:[],ready:[],
+  steps.push({s:end,e:end,fin:true,p:null,i:0,held:{},free:[...F],memQ:[],out:[],ready:[],
     note:`t = ${end}: every process has finished, so memory is empty and every frame is back on the free-frame list.`});
-  return{P,steps,ev,free:F,last:lastP.id,end};
+  return{P,steps,ev,free:F,last:lastP.id,end,lru};
 }
 /* The free-frame list as a loop at step s: the free frames front to back, then the frames in use in the order they
    come back (from the release log, so a process that finishes early is placed correctly). The next load takes the
@@ -466,6 +487,8 @@ function mapAt(res,frames,t){
   for(const id in held)held[id].forEach(f=>m[f]=id);
   return m;
 }
+// who is in the backing store (swapped out) during time slice t, in the order they went out
+const storeAt=(res,t)=>(res.steps.find(x=>x.s<=t&&t<x.e)||{out:[]}).out;
 // slide 26: equal (m / n each) and proportional (a_i = s_i / S * m) allocation
 function split(m,sizes){
   const n=sizes.length,S=sizes.reduce((a,b)=>a+b,0),eq=Math.floor(m/n);
@@ -491,18 +514,18 @@ const ALGOS={
   srtf:{name:"SRTF",full:"Preemptive SJF (Shortest Remaining Time First)",how:"At every arrival or finish, the process with the least remaining time runs. A new arrival with less remaining time preempts the running process.",rule:"On a tie in remaining time, the running process keeps the CPU. Otherwise the earlier arrival wins."},
   rr:{name:"Round Robin",full:"Round Robin",how:"Processes take turns from a first-in, first-out ready queue. Each one runs for at most one quantum.",rule:"New arrivals join the ready queue before the process whose quantum ran out."}
 };
-const MODES={paging:"Paging",wait:"Wait for frames",swap:"Swap when full"};
+const MODES={paging:"Paging",wait:"Wait for frames",swap:"Swap oldest waiting",lru:"Swap LRU"};
 let mode="paging",algo="srtf",q=2,practice=false,checked=false;
 try{const m=localStorage.getItem("mem-mode");if(MODES[m])mode=m;const a=localStorage.getItem("mem-algo");if(ALGOS[a])algo=a}catch(e){}
 const pgData=()=>clone(EXAMS.paging);
 const faData=k=>({frames:EXAMS[k].frames,free:[...EXAMS[k].free],slice:EXAMS[k].slice,procs:mkProcs(EXAMS[k].procs)});
-let pg=pgData(),fa={wait:faData("wait"),swap:faData("swap")};
+let pg=pgData(),fa={wait:faData("wait"),swap:faData("swap"),lru:faData("lru")};
 const D=()=>fa[mode];
 
 function renderModes(){
   const btn=k=>`<button role="tab" type="button" aria-selected="${k===mode}" data-mode="${k}">${MODES[k]}</button>`;
   const group=(label,keys)=>`<div class="tgroup" role="group" aria-label="${label}"><span class="tlabel">${label}</span><span class="bracket" aria-hidden="true"></span><div class="tbtns">${keys.map(btn).join("")}</div></div>`;
-  $("modes").innerHTML=group("Main memory",["paging"])+group("Frame allocation",["wait","swap"]);
+  $("modes").innerHTML=group("Main memory",["paging"])+group("Frame allocation",["wait","swap","lru"]);
   const fr=mode!=="paging";
   $("paging-view").hidden=fr;$("frames-view").hidden=!fr;$("sched-row").hidden=!fr;
   const tb=k=>`<button role="tab" type="button" aria-selected="${k===algo}" data-algo="${k}">${ALGOS[k].name}</button>`;
@@ -530,13 +553,18 @@ function renderHow(){
     rule="The frame number replaces the page number. The offset is copied across unchanged.";
   }else{
     title=`${MODES[mode]} with ${a.full}${algo==="rr"?`, quantum ${q} ms`:""}`;
+    const lru=mode==="lru";
     steps=["When a process arrives, it takes one frame per page from the <b>front</b> of the free-frame list.",
       mode==="wait"?"If too few frames are free, the process waits in a first-come, first-served memory queue. It can't run until it is loaded."
+        :lru?"If too few frames are free, the OS swaps out the <b>least recently used</b> process in memory to the backing store, and repeats until the new process fits. A process was last used in the last time slice it ran, or at its load time if it hasn't run yet."
         :"If too few frames are free, the process waits in a first-come, first-served memory queue. The CPU scheduler can still pick it.",
       mode==="wait"?`The ${a.name} scheduler picks only from processes in memory. ${a.how}`
+        :lru?`The ${a.name} scheduler picks from every process that has arrived, in memory or in the backing store. ${a.how} When it picks a process in the backing store, the OS swaps it back in, first swapping out the least recently used process in memory if too few frames are free.`
         :`The ${a.name} scheduler picks from every process that has arrived, in memory or not. ${a.how} When the scheduler picks a process that is not in memory, the OS swaps out the <b>oldest waiting process in memory</b>, the one that has gone longest without the CPU. The OS repeats this until enough frames are free, then loads the picked process.`,
-      `When a process finishes${mode==="swap"?" or is swapped out":""}, its frames go to the <b>back</b> of the free-frame list, in the order the process held them. The OS loads the first process in the memory queue as soon as enough frames are free.`];
-    rule=`At each time t, the OS works in this order. Finished processes free their frames. New arrivals join the memory queue. Waiting processes load, oldest first. The scheduler picks a process.${mode==="swap"?" A swap happens only when the scheduler picks a process that is not in memory.":""} ${a.rule}`;
+      lru?"When a process finishes or is swapped out, its frames go to the <b>back</b> of the free-frame list, in the order the process held them. A process in the backing store stays there, even when frames are free, until the scheduler picks it."
+      :`When a process finishes${mode==="swap"?" or is swapped out":""}, its frames go to the <b>back</b> of the free-frame list, in the order the process held them. The OS loads the first process in the memory queue as soon as enough frames are free.`];
+    rule=lru?`At each time t, the OS works in this order. Finished processes free their frames. New arrivals load, swapping out the least recently used process while memory is too full. The scheduler picks a process and swaps it back in if it is in the backing store. ${a.rule}`
+      :`At each time t, the OS works in this order. Finished processes free their frames. New arrivals join the memory queue. Waiting processes load, oldest first. The scheduler picks a process.${mode==="swap"?" A swap happens only when the scheduler picks a process that is not in memory.":""} ${a.rule}`;
   }
   $("how").innerHTML=`<div><span class="label">How to answer</span><h2 style="margin:4px 0 6px">${title}</h2><ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol><div class="rule" style="margin-top:10px"><b>Rules:</b> ${rule}</div></div>`;
 }
@@ -576,9 +604,8 @@ function renderX(){
   $("xtable").innerHTML=`<thead><tr><th class="num">Logical address (LA)</th><th class="num">${V("at","Page (P)")}</th><th class="num">${V("bt","Offset (d)")}</th><th class="num">${V("ct","F")}</th><th class="num">Physical address (PA)</th><th class="num">Result</th></tr></thead><tbody>`+
     r.rows.map((x,k)=>`<tr data-x="${k}"${!practice&&k===tstep?' class="hl"':""}><td class="num">${num(x.la)}</td>${cell(x.P,"num",`LA ${x.la} page`)}${cell(x.d,"num",`LA ${x.la} offset`)}${cell(x.F,x.F==="I"?"text":"num",`LA ${x.la} frame`)}${cell(x.PA,x.PA==="N/A"?"text":"num",`LA ${x.la} physical address`)}${cell(x.res,"text",`LA ${x.la} result`)}</tr>`).join("")+"</tbody>";
 }
-const bitRow=(x,hb,lb,kh,kl,nh,nl)=>{
-  const g=(v,w,k,nm)=>`<span class="bwrap"><span class="bgrp v-${k}">${[...v.toString(2).padStart(w,"0")].map(b=>`<i>${b}</i>`).join("")}</span><span class="bcap">${nm} = ${num(v)}, ${w} bits</span></span>`;
-  return `<div class="bits">${hb>0?g(Math.floor(x/2**lb),hb,kh,nh):""}${g(x%2**lb,lb,kl,nl)}</div>`};
+// groups: [value, width in bits, colour key, name]; a zero-width group is left out
+const bitRow=gs=>`<div class="bits">${gs.filter(([,w])=>w>0).map(([v,w,k,nm])=>`<span class="bwrap"><span class="bgrp v-${k}">${[...v.toString(2).padStart(w,"0")].map(b=>`<i>${b}</i>`).join("")}</span><span class="bcap">${nm} = ${num(v)}, ${w} bits</span></span>`).join("")}</div>`;
 function renderTrans(){
   const r=pres;
   document.querySelectorAll("#pt tr[data-pg]").forEach(tr=>tr.classList.remove("hl"));
@@ -608,7 +635,6 @@ function renderTrans(){
     `<span class="dv">${V("st",num(page))}</span><span class="c2 dd">${V("tat",num(x.la))}</span><span></span>`+
     `<span class="c2 sub">− ${num(x.P*page)}</span><span></span>`+
     `<span class="c2">${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}</div></div>`;
-  h+=bitRow(x.la,r.p,r.d,"at","bt","p","d");
   const row=document.querySelector(`#pt tr[data-pg="${x.P}"]`);if(row)row.classList.add("hl");
   h+=st(5,`Look up page ${x.P} in the page table`);
   if(x.why==="missing")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} is not in the page table, so the access is invalid. ${V("ct","F")} = I, ${MV.PA} = N/A.</div>`;
@@ -619,7 +645,9 @@ function renderTrans(){
     // the sum written out like the long division above: each part labelled by an arrow
     `<div><div class="ldiv"><span class="c2">${V("ct",x.F)} × ${V("st",num(page))} = ${num(x.F*page)}</span>${ann("ct","Frame (F) × Page Size (PS)")}`+
     `<span class="c2 sub">+ ${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}`+
-    `<span class="c2"><b>${num(x.PA)}</b></span>${ann("wt","Physical Address (PA)")}</div></div>`+bitRow(x.PA,r.f,r.d,"ct","bt","f","d");
+    `<span class="c2"><b>${num(x.PA)}</b></span>${ann("wt","Physical Address (PA)")}</div></div>`;
+  // the address in binary: page bits, frame bits (Hit only), offset bits
+  h+=bitRow([[x.P,r.p,"at","p"],...(x.res==="Hit"?[[x.F,r.f,"ct","f"]]:[]),[x.d,r.d,"bt","d"]]);
   $("tr").innerHTML=h;
 }
 
@@ -641,7 +669,7 @@ function recomputeFrames(){
   if(d.free.some(f=>f>=d.frames))errs.push(`Frames are numbered 0 to ${d.frames-1}.`);
   d.procs.forEach(p=>{if(p.pages>d.free.length)errs.push(`${p.id} needs ${p.pages} frames, but only ${d.free.length} can ever be free.`)});
   $("fa-err").hidden=!errs.length;$("fa-err").textContent=errs.join(" ");
-  fres=errs.length?null:allocate(d.procs,{free:d.free,swap:mode==="swap",algo,q});
+  fres=errs.length?null:allocate(d.procs,{free:d.free,swap:mode!=="wait",lru:mode==="lru",algo,q});
   fstep=fres?Math.min(fstep,fres.steps.length-1):0;ft=fres?Math.max(fres.steps[fstep].s,Math.min(ft,fres.steps[fstep].e-1)):0;
   lockViz();renderAnswers();
 }
@@ -655,7 +683,7 @@ function lockHeights(ids,n,show){
   for(let i=0;i<n;i++){show(i);ids.forEach(k=>h[k]=Math.max(h[k]||0,$(k).offsetHeight))}
   ids.forEach(k=>$(k).style.minHeight=h[k]+"px");
 }
-function lockViz(){const s0=fstep,t0=ft;lockHeights(["fq","mq","rq","note"],fres?fres.steps.length:0,i=>{fstep=i;ft=fres.steps[i].s;renderViz()});fstep=s0;ft=t0;renderViz()}
+function lockViz(){const s0=fstep,t0=ft;lockHeights(["fq","mq","bs","rq","note"],fres?fres.steps.length:0,i=>{fstep=i;ft=fres.steps[i].s;renderViz()});fstep=s0;ft=t0;renderViz()}
 function lockTrans(){const s0=tstep;lockHeights(["tr"],pres&&!pres.err?pres.rows.length:0,i=>{tstep=i;renderTrans()});tstep=s0;renderTrans()}
 const relock=()=>mode==="paging"?lockTrans():lockViz();
 let rz=0;addEventListener("resize",()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(relock)});
@@ -670,7 +698,7 @@ function mapTable(map,ask,rem={},run=null){
   return `<thead><tr><th class="num">Frame</th><th>Allocated to</th><th class="num">Frame</th><th>Allocated to</th></tr></thead><tbody>`+[...Array(h)].map((_,r)=>`<tr>${cell(r)}${cell(r+h)}</tr>`).join("")+"</tbody>";
 }
 function renderViz(){
-  if(!fres){["gantt","mmap","fq","mq","rq","note"].forEach(k=>$(k).innerHTML="");$("tlabel").textContent="";return}
+  if(!fres){["gantt","mmap","fq","mq","bs","rq","note"].forEach(k=>$(k).innerHTML="");$("tlabel").textContent="";return}
   const S=fres.steps,total=fres.end,pct=x=>x/total*100,cur=S[fstep],d=D();
   const merged=[];S.slice(0,fstep+1).filter(s=>!s.init&&!s.fin).forEach((s,k)=>{const m=merged[merged.length-1];if(m&&m.p===s.p&&m.e===s.s){m.e=s.e}else merged.push({p:s.p,i:s.i,s:s.s,e:s.e,a:k})});
   const ticks=new Set([0,...merged.map(m=>m.e)]),arr={};d.procs.forEach((p,i)=>(arr[p.at]??=[]).push({id:p.id,i}));
@@ -701,6 +729,8 @@ function renderViz(){
     `<div class="fl"><span class="formula">In use, in the order they come back</span><div class="fcells">${used.length?used.map(chip).join(""):`<span class="formula">none</span>`}</div></div>`+
     `<p class="formula fqnext">${say}</p>`;
   $("mq").innerHTML=cur.memQ.length?cur.memQ.map(id=>chipP(id,idx(id),fres.P[idx(id)].swaps.some(t=>t<=cur.s)?"swapped out":"")).join(""):`<span class="formula">nobody</span>`;
+  $("mq-l").hidden=$("mq").hidden=mode==="lru";$("bs-l").hidden=$("bs").hidden=mode==="wait";
+  $("bs").innerHTML=cur.out.length?cur.out.map(id=>chipP(id,idx(id),`since t = ${fres.P[idx(id)].swaps.filter(t=>t<=cur.s).pop()}`)).join(""):`<span class="formula">empty</span>`;
   $("rq").innerHTML=cur.ready.length?cur.ready.map(p=>chipP(p.id,p.i,`${remAt(p)} ms${p.run?", running":p.res?"":p.out?", swapped out":", not in memory"}`,p.run?" pick":"")).join(""):`<span class="formula">empty</span>`;
   $("note").innerHTML=cur.note;
   $("prev").disabled=$("first").disabled=fstep===0;$("next").disabled=$("last").disabled=fstep===S.length-1;
@@ -721,7 +751,15 @@ function renderAnswers(){
   $("aslice").max=fres.end-1;if($("aslice").value===""||+$("aslice").value>fres.end-1)$("aslice").value=Math.min(d.slice??0,fres.end-1);
   renderAMap();
 }
-const renderAMap=()=>{if(fres)$("amap").innerHTML=mapTable(mapAt(fres,D().frames,+$("aslice").value||0),practice)};
+// the backing store as the exam draws it: one numbered slot per process that can be out at once, filled in the order they went out
+function storeTable(o,n,ask){
+  const ids=D().procs.map(p=>p.id);
+  return `<thead><tr><th class="num">Backing store</th><th>Process</th></tr></thead><tbody>`+[...Array(n)].map((_,k)=>{const v=o[k]??"Free",i=v==="Free"?-1:idx(v);
+    return `<tr><td class="num">${k}</td>`+(ask?`<td class="practice"><select data-ans="${v}" data-kind="text" data-set="store" aria-label="Backing store slot ${k}"><option value=""></option>${ids.map(x=>`<option>${x}</option>`).join("")}<option>Free</option></select></td>`
+      :`<td class="${i>=0?"own":"free"}" style="--c:${i>=0?col(i):"none"}">${i>=0?pid(v,i):"Free"}</td>`)+"</tr>"}).join("")+"</tbody>"}
+const renderAMap=()=>{if(!fres)return;const t=+$("aslice").value||0,n=Math.max(0,...fres.steps.map(s=>s.out.length));
+  $("amap").innerHTML=mapTable(mapAt(fres,D().frames,t),practice);
+  $("abs").hidden=!n;$("abs").innerHTML=n?storeTable(storeAt(fres,t),n,practice):""};
 function calc(){
   const m=+$("c-m").value,s=$("c-s").value.split(/[^0-9.]+/).filter(Boolean).map(Number);
   if(!(m>0)||!s.length){$("calc").innerHTML="";return}
@@ -800,10 +838,15 @@ $("aslice").addEventListener("input",()=>{checked=false;renderAMap();applyLock()
 $("c-m").addEventListener("input",calc);$("c-s").addEventListener("input",calc);
 $("check").onclick=()=>{
   const view=$(mode==="paging"?"paging-view":"frames-view"),ins=[...view.querySelectorAll("[data-ans]")];let ok=0;
-  ins.forEach(i=>{const k=i.dataset.kind||"text",good=i.value.trim()!==""&&norm[k](i.value)===norm[k](i.dataset.ans);
+  // a set (the backing store slots) is marked in any order: each answer in it matches one slot
+  const pool={};ins.forEach(i=>{if(i.dataset.set)(pool[i.dataset.set]??=[]).push(i.dataset.ans)});
+  const hit=ins.map(i=>{const k=i.dataset.kind||"text",has=i.value.trim()!=="",set=pool[i.dataset.set];
+    if(!set)return has&&norm[k](i.value)===norm[k](i.dataset.ans);
+    const j=has?set.findIndex(a=>norm[k](a)===norm[k](i.value)):-1;if(j>=0)set.splice(j,1);return j>=0});
+  ins.forEach((i,n)=>{const k=i.dataset.kind||"text",good=hit[n],set=pool[i.dataset.set];
     i.classList.toggle("ok",good);i.classList.toggle("no",!good);ok+=good;
     const fx=i.parentNode.querySelector(".fix");if(fx)fx.remove();
-    if(!good)i.insertAdjacentHTML("afterend",`<span class="fix">${i.dataset.show||(k==="num"?num(+i.dataset.ans):i.dataset.ans)}</span>`)});
+    if(!good)i.insertAdjacentHTML("afterend",`<span class="fix">${set?set.shift():i.dataset.show||(k==="num"?num(+i.dataset.ans):i.dataset.ans)}</span>`)});
   $("score").textContent=`${ok} / ${ins.length} correct`;checked=true;applyLock();if(mode!=="paging")renderViz();
 };
 $("clear").onclick=()=>renderAll();

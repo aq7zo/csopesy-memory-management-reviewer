@@ -4,7 +4,7 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const cut = (html, a, b) => html.slice(html.indexOf(a), html.indexOf(b));
 const html = fs.readFileSync(__dirname + "/index.html", "utf8");
 const src = cut(html, "/* ---------- simulation ---------- */", "/* ---------- render ---------- */");
-const { paging, allocate, mapAt, strip, split, EXAMS, UNITS, mkProcs } = new Function(src + "return{paging,allocate,mapAt,strip,split,EXAMS,UNITS,mkProcs}")();
+const { paging, allocate, mapAt, storeAt, strip, split, EXAMS, UNITS, mkProcs } = new Function(src + "return{paging,allocate,mapAt,storeAt,strip,split,EXAMS,UNITS,mkProcs}")();
 
 const B = ([v, u]) => v * UNITS[u];
 const final = p => p.loads[p.loads.length - 1].frames;
@@ -29,6 +29,15 @@ assert.deepStrictEqual(mapAt(r3, E3.frames, 8),
 assert.strictEqual(r3.free[r3.free.length - 1], 2, "Exam 3 last free-frame value");
 assert.deepStrictEqual(final(byId(r3, "P1")), [7, 8, 9, 2], "Exam 3 P1 frames");
 
+// Exam 4: swap the least recently used process, preemptive SJF
+const E4 = EXAMS.lru, r4 = allocate(mkProcs(E4.procs), { free: E4.free, swap: true, lru: true, algo: "srtf" });
+assert.strictEqual(r4.last, "P2", "Exam 4 last to finish");
+assert.deepStrictEqual(["P1", "P2", "P3", "P4", "P5"].map(id => final(byId(r4, id))),
+  [[8, 9, 10, 11], [5, 6, 7, 0], [8, 9, 10, 11], [1, 2, 3, 4], [5, 6, 7, 0]], "Exam 4 frames");
+assert.deepStrictEqual(mapAt(r4, E4.frames, 6),
+  ["P5", "P4", "P4", "P4", "P4", "P5", "P5", "P5", "Free", "Free", "Free", "Free"], "Exam 4 map at time slice 6");
+assert.deepStrictEqual([...storeAt(r4, 6)].sort(), ["P1", "P2"], "Exam 4 backing store at time slice 6");
+
 // slide 26 proportional allocation example
 assert.deepStrictEqual(split(62, [10, 127]).rows.map(x => x.floor), [4, 57], "proportional split");
 
@@ -46,9 +55,10 @@ for (let iter = 0; iter < 1500; iter++) {
   const m = rnd(3, 16), free = [...Array(m).keys()].sort(() => Math.random() - .5).slice(0, rnd(Math.ceil(m / 2), m));
   const n = rnd(1, 7), ps = [...Array(n)].map((_, i) => ({ id: "P" + (i + 1), at: rnd(0, 8), bt: rnd(1, 9), pages: rnd(1, free.length), pr: rnd(1, 4) }));
   const q = rnd(1, 4);
-  for (const algo of ["fcfs", "sjf", "prio", "srtf", "rr"]) for (const swap of [false, true]) {
-    const tag = `${algo} swap=${swap} q=${q} free=${free} ${JSON.stringify(ps)}`;
-    const r = allocate(ps, { free, swap, algo, q }), all = new Set(free);
+  for (const algo of ["fcfs", "sjf", "prio", "srtf", "rr"]) for (const fm of ["wait", "swap", "lru"]) {
+    const swap = fm !== "wait", lru = fm === "lru";
+    const tag = `${algo} ${fm} q=${q} free=${free} ${JSON.stringify(ps)}`;
+    const r = allocate(ps, { free, swap, lru, algo, q }), all = new Set(free);
     const got = Object.fromEntries(ps.map(p => [p.id, 0]));
     for (const s of r.steps) {
       const owned = Object.values(s.held).flat();
@@ -57,6 +67,10 @@ for (let iter = 0; iter < 1500; iter++) {
       assert.strictEqual(owned.length + s.free.length, all.size, "frame counted twice " + tag);
       Object.entries(s.held).forEach(([id, fr]) => assert.strictEqual(fr.length, ps.find(p => p.id === id).pages, "wrong frame count " + tag));
       if (s.p) { assert.ok(s.held[s.p], `${s.p} runs without memory ` + tag); got[s.p] += s.e - s.s; }
+      // the backing store holds only swapped-out processes, never one that is in memory
+      s.out.forEach(id => assert.ok(!s.held[id], `${id} is in memory and in the backing store ` + tag));
+      if (!swap) assert.strictEqual(s.out.length, 0, "wait mode swapped " + tag);
+      if (lru) assert.strictEqual(s.memQ.length, 0, "an LRU arrival was left waiting " + tag);
       // the looping free-frame strip holds every offered frame once, and the next load takes its front
       const st = strip(r, s);
       assert.strictEqual(st.order.length, all.size, "strip length " + tag);
