@@ -547,7 +547,7 @@ function renderHow(){
         `${MV.PAS} = 512 MB = ${pow(9)} × ${pow(20)} = ${pow(29)}${ann("wt","PAS bits")}`,
         `${MV.PS} = 2 KB = ${pow(1)} × ${pow(10)} = ${pow(11)}${ann("bt","Page Offset (d) bits")}`),
       `Count the bits.`+ln(`${V("at","p")} bits = ${MV.LAS} bits − ${V("bt","d")} bits`,`${V("ct","f")} bits = ${MV.PAS} bits − ${V("bt","d")} bits`),
-      `Count the pages and frames.`+ln(`${MV.Pages} = ${MV.LAS} ÷ ${MV.PS} = ${pow("p bits")}`,`${MV.Frames} = ${MV.PAS} ÷ ${MV.PS} = ${pow("f bits")}`),
+      `Count the pages and frames.`+ln(`${MV.Pages} = ${pow("p bits")}`,`${MV.Frames} = ${pow("f bits")}`),
       `Split each logical address.`+ln(`${MV.LA} ÷ ${MV.PS}, dropping the remainder = ${V("at","P")}${ann("at","Page Number (P)")}`,`${MV.LA} mod ${MV.PS} = ${V("bt","d")}${ann("bt","Page Offset (d)")}`),
       `Look up page ${V("at","P")} in the page table.`+ln(`<b>Bit V</b>, a <b>Hit</b>:`,`${V("ct","F")} = the frame number in that entry`,
         `(${V("ct","F")} × ${MV.PS}) + ${V("bt","d")} = ${MV.PA}${ann("wt","Physical Address (PA)")}`,
@@ -628,8 +628,8 @@ function renderTrans(){
     `<div>${V("at","p")} bits = ${MV.LAS} bits − ${V("bt","d")} bits = ${r.lb} − ${r.d} = ${r.p}</div>`+
     `<div>${V("ct","f")} bits = ${MV.PAS} bits − ${V("bt","d")} bits = ${r.pb} − ${r.d} = ${r.f}</div>`+
     st(3,"Count the pages and frames")+
-    `<div>${MV.Pages} = ${MV.LAS} ÷ ${MV.PS} = ${pow(r.lb)} ÷ ${pow(r.d)} = ${pow(r.p)} = ${num(r.pages)}</div>`+
-    `<div>${MV.Frames} = ${MV.PAS} ÷ ${MV.PS} = ${pow(r.pb)} ÷ ${pow(r.d)} = ${pow(r.f)} = ${num(r.frames)}</div>`+
+    `<div>${MV.Pages} = ${pow("p bits")} = ${pow(r.p)} = ${num(r.pages)}</div>`+
+    `<div>${MV.Frames} = ${pow("f bits")} = ${pow(r.f)} = ${num(r.frames)}</div>`+
     // steps 1 to 3 are the same for every address: a rule sets off the part that changes per address
     `<div class="label sec split">4. Split the logical address – ${at}</div>`+la+
     `<div class="in2">${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)}</div>`+
