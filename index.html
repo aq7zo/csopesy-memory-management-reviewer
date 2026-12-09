@@ -14,7 +14,7 @@
   --on-p:#0b1016; --idle:oklch(92.4% .007 95);
   --v-st:#9a5b00; --v-ct:#b4400f; --v-at:#2b62c4; --v-bt:#6b3fc4; --v-tat:#1c7a39; --v-wt:#b3245f; --v-pr:#5c6b00;
   --bt-now:#4b2c89; --bt-now-bg:#f1ebff; /* running burst badge: 8.9:1 */
-  --p1:#f39a6b; --p2:#6fa8ef; --p3:#6cc58a; --p4:#b98a60; --p5:#f0c94b; --p6:#ef8fae; --p7:#5cc9c9; --p8:#b5c46a;
+  --p1:#f39a6b; --p2:#6fa8ef; --p3:#6cc58a; --p4:#5cc9c9; --p5:#f0c94b; --p6:#ef8fae; --p7:#b98a60; --p8:#b5c46a;
   --body:"Cal Sans UI", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --display:var(--body); --mono:var(--body);
 }
@@ -130,6 +130,10 @@ sup+.ann{vertical-align:.55em} /* level with the exponent it points at */
 .ldiv .fit{border-bottom:0;background:linear-gradient(var(--ink),var(--ink)) 0 100%/calc(100% - 4px) 1px no-repeat} /* the sum line spans the numbers only, not the cell padding */
 .ldiv .ann{grid-column:3}
 .rule{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
+.cmp{margin:4px 0 10px;font-size:14px}.cmp td:first-child{font-weight:600}
+.cmp th,.cmp td{white-space:normal;min-width:7.5em} /* wraps on a phone so a label and one mode fit side by side */
+.cmp tr>:first-child{position:sticky;left:0;background:var(--surface)} /* row labels stay put while the modes scroll */
+.cmp .cur{background:var(--accent-soft)}.cmp th.cur{color:var(--ink)} /* the mode on screen */
 .err{color:var(--bad);font-size:14px}
 .v{--c:var(--ink);color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border-radius:4px;padding:0 4px;font-weight:600;letter-spacing:0;white-space:nowrap}
 .v-st{--c:var(--v-st)}.v-ct{--c:var(--v-ct)}.v-at{--c:var(--v-at)}.v-bt{--c:var(--v-bt)}.v-tat{--c:var(--v-tat)}.v-pr{--c:var(--v-pr)}.v-wt{--c:var(--v-wt)}
@@ -200,6 +204,18 @@ tr[data-x]{cursor:pointer}
 .mmap .rem{float:right;margin-left:8px;color:var(--v-bt);background:var(--surface);border-radius:4px;padding:0 4px;font-weight:600} /* burst count, purple like Burst; P4 is no longer purple so the two never meet */
 .mmap .rem.now{box-shadow:0 0 0 1.5px var(--ink);background:var(--bt-now-bg);color:var(--bt-now)} /* the running process's count: ink ring, black in light and white in dark */
 .mmap td.free{color:var(--muted)}
+#cmp{padding:0;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);width:min(1400px,96vw);max-height:92vh}
+#cmp::backdrop{background:rgb(0 0 0/.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#cmp .dlg{padding:16px;display:grid;gap:12px}
+.dlg-grid{display:grid;grid-template-columns:minmax(0,26rem) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:1100px){.dlg-grid{grid-template-columns:minmax(0,1fr)}}
+.dvstrip{display:flex;gap:2px;width:min(100%,420px)} /* one cell per time slice under the slider; marked where the maps differ */
+.dvstrip button{flex:1 1 0;min-width:0;min-height:0;height:14px;padding:0;border:0;border-radius:2px;background:var(--line)}
+.dvstrip button.dv{background:var(--accent)}
+.dvstrip button.on{outline:2px solid var(--ink);outline-offset:1px}
+.cmp3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:6px} /* always side by side: the point is comparing across */
+.cmp3>div{display:grid;gap:6px;align-content:start;min-width:0}
+.cmp3 .mmap{width:100%}.cmp3 .mmap th,.cmp3 .mmap td{padding:4px 8px} /* three maps share one card */
 .mmap td:nth-child(3),.mmap th:nth-child(3){border-left:1px solid var(--line)}
 .viz-grid{display:flex;flex-wrap:wrap;gap:16px;align-items:start}
 .viz-grid>div{display:grid;gap:8px;min-width:0}
@@ -219,7 +235,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
 .sum>div>span:first-child{font-weight:500}
 .calc td input[type=number]{width:72px}
 @media (max-width:1100px){.panel{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:640px){.panel{padding:12px}.eq .split{padding-inline:12px;margin-inline:-12px}th,td{padding-inline:6px}.gloss{grid-template-columns:minmax(0,1fr)}.spec>span:first-child{min-width:100%}}
+@media (max-width:640px){.panel{padding:12px}.cmp3{gap:6px}.cmp3 .mmap th,.cmp3 .mmap td{padding:3px 4px}.cmp3 .mmap th{letter-spacing:0}.eq .split{padding-inline:12px;margin-inline:-12px}th,td{padding-inline:6px}.gloss{grid-template-columns:minmax(0,1fr)}.spec>span:first-child{min-width:100%}}
 </style>
 
 <main>
@@ -296,7 +312,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
   <!-- ===================== frame allocation ===================== -->
   <div id="frames-view" class="split">
     <div class="col side">
-      <section class="panel">
+      <section class="panel" id="setup">
         <div class="row between"><h2>Memory and processes</h2>
           <div class="row"><button id="fa-add" type="button">Add process</button><button id="fa-rand" type="button" class="ghost">Randomize</button><button id="fa-reset" type="button" class="ghost">Reset to exam data</button></div></div>
         <label class="spec"><span>Frames in memory</span><input type="number" id="nframes" min="1" max="64" aria-label="Number of frames"></label>
@@ -314,7 +330,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
     </div>
     <div class="col">
       <section class="panel" id="viz">
-        <h2>Step by step</h2>
+        <div class="row between"><h2>Step by step</h2><button id="cmp-open" type="button">Compare all three modes</button></div>
         <div class="gantt-wrap"><div class="gantt" id="gantt"></div></div>
         <div class="tsl"><span class="qlbl" id="tlabel"></span><input type="range" id="tslice" min="-1" value="-1" aria-label="Time slice"></div>
         <div class="viz-grid">
@@ -351,6 +367,20 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
     <button id="clear" type="button">Clear</button>
     <span class="score" id="score"></span>
   </div>
+<!-- the three frame allocation modes side by side; the memory and processes card moves in while it is open, so edits still apply -->
+<dialog id="cmp" aria-labelledby="cmp-h"><div class="dlg">
+  <div class="row between"><h2 id="cmp-h">Compare all three modes</h2><button id="cmp-x" type="button" class="ghost" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="dlg-grid">
+    <div id="cmp-slot"></div>
+    <section class="panel">
+      <p class="formula fit" id="cmp-note"></p>
+      <div class="tsl"><span class="qlbl" id="cmp-l"></span><input type="range" id="cmp-t" min="0" value="0" aria-label="Time slice to compare"><div class="dvstrip" id="cmp-dv"></div></div>
+      <div class="tabs" role="tablist" id="cmp-pick" aria-label="Method to draw on the bar"></div>
+      <div class="gantt-wrap"><div class="gantt" id="cmp-gantt"></div></div>
+      <div class="cmp3" id="cmp-cols"></div>
+    </section>
+  </div>
+</div></dialog>
 <footer class="credit">Made by <a href="https://github.com/aq7zo" target="_blank" rel="noopener">Enzo Campo</a></footer>
 </main>
 
@@ -540,7 +570,7 @@ function renderModes(){
   renderHow();
 }
 function renderHow(){
-  const a=ALGOS[algo];let title,steps,rule;
+  const a=ALGOS[algo];let title,steps,rule,cmp="";
   if(mode==="paging"){
     title="Paging: parameters and address translation";
     const ln=(...a)=>a.map(x=>`<span class="ln">${x}</span>`).join("");
@@ -557,20 +587,24 @@ function renderHow(){
     rule="The frame number replaces the page number. The offset is copied across unchanged.";
   }else{
     title=`${MODES[mode]} with ${a.full}${algo==="rr"?`, quantum ${q} ms`:""}`;
-    const lru=mode==="lru";
-    steps=["When a process arrives, it takes one frame per page from the <b>front</b> of the free-frame list.",
-      mode==="wait"?"If too few frames are free, the process waits in a first-come, first-served memory queue. It can't run until it is loaded."
-        :lru?"If too few frames are free, the OS swaps out the <b>least recently used</b> process in memory to the backing store, and repeats until the new process fits. A process was last used in the last time slice it ran, or at its load time if it hasn't run yet."
-        :"If too few frames are free, the process waits in a first-come, first-served memory queue. The CPU scheduler can still pick it.",
-      mode==="wait"?`The ${a.name} scheduler picks only from processes in memory. ${a.how}`
-        :lru?`The ${a.name} scheduler picks from every process that has arrived, in memory or in the backing store. ${a.how} When it picks a process in the backing store, the OS swaps it back in, first swapping out the least recently used process in memory if too few frames are free.`
-        :`The ${a.name} scheduler picks from every process that has arrived, in memory or not. ${a.how} When the scheduler picks a process that is not in memory, the OS swaps out the <b>oldest waiting process in memory</b>, the one that has gone longest without the CPU. The OS repeats this until enough frames are free, then loads the picked process.`,
-      lru?"When a process finishes or is swapped out, its frames go to the <b>back</b> of the free-frame list, in the order the process held them. A process in the backing store stays there, even when frames are free, until the scheduler picks it."
-      :`When a process finishes${mode==="swap"?" or is swapped out":""}, its frames go to the <b>back</b> of the free-frame list, in the order the process held them. The OS loads the first process in the memory queue as soon as enough frames are free.`];
-    rule=lru?`At each time t, the OS works in this order. Finished processes free their frames. New arrivals load, swapping out the least recently used process while memory is too full. The scheduler picks a process and swaps it back in if it is in the backing store. ${a.rule}`
-      :`At each time t, the OS works in this order. Finished processes free their frames. New arrivals join the memory queue. Waiting processes load, oldest first. The scheduler picks a process.${mode==="swap"?" A swap happens only when the scheduler picks a process that is not in memory.":""} ${a.rule}`;
+    // the three modes side by side, so the difference is the column, not a sentence buried in a step
+    const M=["wait","swap","lru"],rows=[
+      ["Arrival doesn't fit",["Waits in the memory queue","Waits in the memory queue","Swap out the LRU process now"]],
+      ["Scheduler picks from",["Processes in memory","Every arrived process","Every arrived process"]],
+      ["Who gets swapped out",["Nobody","Waited longest for the CPU","Least recently used"]],
+      ["Swapped out goes to",["–","Back of the memory queue","Backing store"]],
+      ["When frames free up",["Queue head loads","Queue head loads","Nobody loads until picked"]]];
+    const cls=m=>m===mode?' class="cur"':"";
+    cmp=`<div class="scroll"><table class="cmp"><thead><tr><th></th>${M.map(m=>`<th${cls(m)}>${MODES[m]}</th>`).join("")}</tr></thead><tbody>`+
+      rows.map(([k,v])=>`<tr><td>${k}</td>${v.map((x,i)=>`<td${cls(M[i])}>${x}</td>`).join("")}</tr>`).join("")+"</tbody></table></div>";
+    steps=["An arriving process takes one frame per page from the <b>front</b> of the free-frame list.",
+      "Freed frames go to the <b>back</b> of the list, in the order the process held them.",
+      `<b>${a.name}:</b> ${a.how}`];
+    rule=`At each time t: finished processes free their frames, then arrivals are handled, then the scheduler picks. ${a.rule}`;
   }
-  $("how").innerHTML=`<div><span class="label">How to answer</span><h2 style="margin:4px 0 6px">${title}</h2><ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol><div class="rule" style="margin-top:10px"><b>Rules:</b> ${rule}</div></div>`;
+  $("how").innerHTML=`<div style="min-width:0"><span class="label">How to answer</span><h2 style="margin:4px 0 6px">${title}</h2>${cmp}<ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol><div class="rule" style="margin-top:10px"><b>Rules:</b> ${rule}</div></div>`;
+  // on a narrow screen, scroll the comparison so the mode on screen is in view, next to the row labels
+  const sc=$("how").querySelector(".scroll"),cur=sc&&sc.querySelector("th.cur");if(cur)sc.scrollLeft=cur.offsetLeft-sc.querySelector("th").offsetWidth;
 }
 
 /* ---------- paging view ---------- */
@@ -675,8 +709,10 @@ function recomputeFrames(){
   d.procs.forEach(p=>{if(p.pages>d.free.length)errs.push(`${p.id} needs ${p.pages} frames, but only ${d.free.length} can ever be free.`)});
   $("fa-err").hidden=!errs.length;$("fa-err").textContent=errs.join(" ");
   fres=errs.length?null:allocate(d.procs,{free:d.free,swap:mode!=="wait",lru:mode==="lru",algo,q});
+  // the same setup run in all three modes, for the side-by-side comparison
+  cmpRes=errs.length?null:Object.fromEntries(FMODES.map(m=>[m,allocate(d.procs,{free:d.free,swap:m!=="wait",lru:m==="lru",algo,q})]));cmpT=null;
   fstep=fres?Math.min(fstep,fres.steps.length-1):0;ft=fres?Math.max(fres.steps[fstep].s,Math.min(ft,fres.steps[fstep].e-1)):0;
-  lockViz();renderAnswers();
+  lockViz();renderAnswers();renderCmp();
 }
 /* Both steppers change length from step to step (the translation; the queues and the step note). Render every step once,
    then hold each changing part at its tallest, so the card and the buttons under it don't move while stepping. Wrapping
@@ -702,14 +738,19 @@ function mapTable(map,ask,rem={},run=null){
     return `<td class="num">${f}</td><td class="${i>=0?"own":"free"}" style="--c:${i>=0?col(i):"none"}">${o===null?"(OS)":i>=0?pid(o,i)+(rem[o]?` <small class="rem${o===run?" now":""}">${rem[o]}</small>`:""):"Free"}</td>`};
   return `<thead><tr><th class="num">Frame</th><th>Allocated to</th><th class="num">Frame</th><th>Allocated to</th></tr></thead><tbody>`+[...Array(h)].map((_,r)=>`<tr>${cell(r)}${cell(r+h)}</tr>`).join("")+"</tbody>";
 }
+// the Gantt bar: arrival markers above, one segment per run (merged), ms grid lines, a cursor on slice `at`, and ticks
+// where runs end. attr(m) adds what a click on a segment needs.
+function ganttHTML(merged,total,at,attr){
+  const pct=x=>x/total*100,ticks=new Set([0,...merged.length?[]:[total],...merged.map(m=>m.e)]),arr={};D().procs.forEach((p,i)=>(arr[p.at]??=[]).push({id:p.id,i}));
+  return `<div class="arrivals">${Object.entries(arr).map(([t,l])=>`<span class="arr" style="left:${pct(+t)}%;--c:${col(l[0].i)}">${l.map(x=>x.id).join(" ")}</span>`).join("")}</div>`+
+    `<div class="bar">${Array.from({length:total-1},(_,k)=>`<i class="gl" style="left:${pct(k+1)}%"></i>`).join("")}${merged.map((m,j)=>`<div class="seg${m.p?"":" idle"}${j===merged.length-1?" now":""}" role="button" tabindex="0" ${attr(m)} aria-label="${m.p||"idle"} ${m.s} to ${m.e} ms" style="left:${pct(m.s)}%;width:${pct(m.e-m.s)}%;--c:${m.p?col(m.i):"none"}">${m.e-m.s>1||m.p?m.p||"idle":""}</div>`).join("")}`+
+    `${at===null?"":`<span class="cursor" style="left:${pct(at+.5)}%"></span>`}`+[...ticks].map(t=>`<span class="tick" style="left:${pct(t)}%">${t}</span>`).join("")+`</div>`;
+}
 function renderViz(){
   if(!fres){["gantt","mmap","fq","mq","bs","rq","note"].forEach(k=>$(k).innerHTML="");$("tlabel").textContent="";return}
   const S=fres.steps,total=fres.end,pct=x=>x/total*100,cur=S[fstep],d=D();
   const merged=[];S.slice(0,fstep+1).filter(s=>!s.init&&!s.fin).forEach((s,k)=>{const m=merged[merged.length-1];if(m&&m.p===s.p&&m.e===s.s){m.e=s.e}else merged.push({p:s.p,i:s.i,s:s.s,e:s.e,a:k})});
-  const ticks=new Set([0,...merged.map(m=>m.e)]),arr={};d.procs.forEach((p,i)=>(arr[p.at]??=[]).push({id:p.id,i}));
-  $("gantt").innerHTML=`<div class="arrivals">${Object.entries(arr).map(([t,l])=>`<span class="arr" style="left:${pct(+t)}%;--c:${col(l[0].i)}">${l.map(x=>x.id).join(" ")}</span>`).join("")}</div>`+
-    `<div class="bar">${Array.from({length:total-1},(_,k)=>`<i class="gl" style="left:${pct(k+1)}%"></i>`).join("")}${merged.map((m,j)=>`<div class="seg${m.p?"":" idle"}${j===merged.length-1?" now":""}" role="button" tabindex="0" data-a="${m.a}" aria-label="${m.p||"idle"} ${m.s} to ${m.e} ms" style="left:${pct(m.s)}%;width:${pct(m.e-m.s)}%;--c:${m.p?col(m.i):"none"}">${m.e-m.s>1||m.p?m.p||"idle":""}</div>`).join("")}`+
-    `${cur.init||cur.fin?"":`<span class="cursor" style="left:${pct(ft+.5)}%"></span>`}`+[...ticks].map(t=>`<span class="tick" style="left:${pct(t)}%">${t}</span>`).join("")+`</div>`;
+  $("gantt").innerHTML=ganttHTML(merged,total,cur.init||cur.fin?null:ft,m=>`data-a="${m.a}"`);
   $("tslice").max=total;$("tslice").value=cur.init?-1:cur.fin?total:ft;
   $("tlabel").textContent=cur.init?"Before t = 0":cur.fin?`End, t = ${total}`:`Time slice t = ${ft} (${ft}–${ft+1} ms)`;
   const map=cur.init||cur.fin?Array.from({length:d.frames},(_,f)=>cur.free.includes(f)?"Free":null):mapAt(fres,d.frames,ft);
@@ -734,11 +775,40 @@ function renderViz(){
     `<div class="fl"><span class="formula">In use, in the order they come back</span><div class="fcells">${used.length?used.map(chip).join(""):`<span class="formula">none</span>`}</div></div>`+
     `<p class="formula fqnext">${say}</p>`;
   $("mq").innerHTML=cur.memQ.length?cur.memQ.map(id=>chipP(id,idx(id),fres.P[idx(id)].swaps.some(t=>t<=cur.s)?"swapped out":"")).join(""):`<span class="formula">nobody</span>`;
-  $("mq-l").hidden=$("mq").hidden=mode==="lru";$("bs-l").hidden=$("bs").hidden=mode==="wait";
+  $("mq-l").hidden=$("mq").hidden=mode==="lru";$("bs-l").hidden=$("bs").hidden=mode!=="lru";
   $("bs").innerHTML=cur.out.length?cur.out.map(id=>chipP(id,idx(id),`since t = ${fres.P[idx(id)].swaps.filter(t=>t<=cur.s).pop()}`)).join(""):`<span class="formula">empty</span>`;
   $("rq").innerHTML=cur.ready.length?cur.ready.map(p=>chipP(p.id,p.i,`${remAt(p)} ms${p.run?", running":p.res?"":p.out?", swapped out":", not in memory"}`,p.run?" pick":"")).join(""):`<span class="formula">empty</span>`;
   $("note").innerHTML=cur.note;
   $("prev").disabled=$("first").disabled=fstep===0;$("next").disabled=$("last").disabled=fstep===S.length-1;
+}
+// three modes side by side at one time slice; the strip under the slider marks every slice where their memory maps differ
+const FMODES=["wait","swap","lru"];let cmpRes=null,cmpT=null,cmpSel=null; // cmpSel: the method drawn on the bar, none at first
+function renderCmp(){
+  $("cmp-open").disabled=!cmpRes;if(!cmpRes)return;
+  const d=D(),end=Math.max(...FMODES.map(m=>cmpRes[m].end)),maps=t=>FMODES.map(m=>mapAt(cmpRes[m],d.frames,t));
+  const odd=ms=>new Set(ms[0].map((_,f)=>f).filter(f=>ms[0][f]!==ms[1][f]||ms[0][f]!==ms[2][f]));
+  const dv=[...Array(end)].map((_,t)=>odd(maps(t)).size>0),first=dv.indexOf(true);
+  if(cmpT===null||cmpT>end-1)cmpT=Math.max(0,first);
+  $("cmp-t").max=end-1;$("cmp-t").value=cmpT;$("cmp-l").textContent=`Time slice t = ${cmpT} (${cmpT}–${cmpT+1} ms)`;
+  $("cmp-note").innerHTML=`The same frames, free-frame list and processes as above, each scheduled with ${ALGOS[algo].name}. `+
+    (first<0?"The three modes give the same memory map at every slice on this setup.":`Marked slices are where the memory maps differ, starting at t = ${first}.`);
+  // the bar: arrival markers always; the picked method's runs up to the slider's slice, so switching methods swaps the runs in place
+  $("cmp-pick").innerHTML=`<div class="tbtns">${FMODES.map(m=>`<button role="tab" type="button" aria-selected="${m===cmpSel}" data-m="${m}">${MODES[m]}</button>`).join("")}</div>`;
+  const segs=[];if(cmpSel)cmpRes[cmpSel].steps.filter(s=>!s.init&&!s.fin&&s.s<=cmpT).forEach(s=>{const e=Math.min(s.e,cmpT+1),m=segs[segs.length-1];if(m&&m.p===s.p&&m.e===s.s)m.e=e;else segs.push({p:s.p,i:s.i,s:s.s,e})});
+  $("cmp-gantt").innerHTML=ganttHTML(segs,end,cmpSel?cmpT:null,m=>`data-t="${m.s}"`);
+  $("cmp-dv").innerHTML=dv.map((x,t)=>`<button type="button" data-t="${t}" class="${x?"dv":""}${t===cmpT?" on":""}" aria-label="t = ${t}${x?", the maps differ":""}"></button>`).join("");
+  // one column per mode, so each row is the same frame in all three
+  // rem: burst still to run by process id, as in the step-by-step map; run: the process on the CPU
+  const one=(map,rem,run)=>`<thead><tr><th class="num">Frame</th><th>Owner</th></tr></thead><tbody>`+map.map((o,f)=>{const i=o&&o!=="Free"?idx(o):-1;
+    return `<tr><td class="num">${f}</td><td class="${i>=0?"own":"free"}" style="--c:${i>=0?col(i):"none"}">${o===null?"(OS)":i>=0?pid(o,i)+(rem[o]?` <small class="rem${o===run?" now":""}">${rem[o]}</small>`:""):"Free"}</td></tr>`}).join("")+"</tbody>";
+  const ms=maps(cmpT),list=(a,none)=>a.length?a.map(id=>chipP(id,idx(id))).join(""):`<span class="formula">${none}</span>`;
+  $("cmp-cols").innerHTML=FMODES.map((m,k)=>{const r=cmpRes[m],s=r.steps.find(x=>x.s<=cmpT&&cmpT<x.e);
+    const rem=s?Object.fromEntries(s.ready.map(p=>[p.id,p.rem-(p.run?cmpT-s.s:0)])):{};
+    return `<div><span class="qlbl">${MODES[m]}${m===mode?" (this tab)":""}</span><div class="scroll"><table class="mmap">${one(ms[k],rem,s&&s.p)}</table></div>`+
+      `<div class="row" style="gap:6px"><span class="formula">Running</span>${s&&s.p?chipP(s.p,idx(s.p)):`<span class="formula">idle</span>`}</div>`+
+      (m==="lru"?`<div class="row" style="gap:6px"><span class="formula">Backing store</span>${list(s?s.out:[],"empty")}</div>`
+        :`<div class="row" style="gap:6px"><span class="formula">Waiting for memory</span>${list(s?s.memQ:[],"nobody")}</div>`)+
+      `<span class="formula">Last to finish: ${r.last}, CT = ${r.end}</span></div>`}).join("");
 }
 function renderAnswers(){
   const d=D();
@@ -797,6 +867,18 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-algo]");i
 $("quantum").addEventListener("input",e=>{const v=parseInt(e.target.value,10);if(v>0){q=v;fstep=ft=0;renderModes();recomputeFrames()}});
 $("quantum").addEventListener("change",e=>e.target.value=q);
 $("qfield").addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(!b)return;const i=$("quantum"),v=(parseInt(i.value,10)||0)+ +b.dataset.step;if(v<1)return;i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}))});
+// open: move the memory and processes card into the dialog; close: put it back where it was
+const setupHome=$("setup").parentNode,setupNext=$("setup").nextElementSibling;
+$("cmp-open").onclick=()=>{$("cmp-slot").append($("setup"));$("cmp").showModal();renderCmp()};
+$("cmp").addEventListener("close",()=>setupHome.insertBefore($("setup"),setupNext));
+$("cmp-x").onclick=()=>$("cmp").close();
+$("cmp").onclick=e=>{if(e.target===$("cmp"))$("cmp").close()}; // a click on the blurred backdrop
+$("cmp-pick").onclick=e=>{const b=e.target.closest("[data-m]");if(b){cmpSel=b.dataset.m===cmpSel?null:b.dataset.m;renderCmp()}};
+const pickCmpBar=e=>{const g=e.target.closest(".seg[data-t]");if(g){cmpT=+g.dataset.t;renderCmp()}};
+$("cmp-gantt").addEventListener("click",pickCmpBar);
+$("cmp-gantt").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pickCmpBar(e)}});
+$("cmp-t").oninput=e=>{cmpT=+e.target.value;renderCmp()};
+$("cmp-dv").onclick=e=>{const b=e.target.closest("[data-t]");if(b){cmpT=+b.dataset.t;renderCmp()}};
 $("practice").onclick=e=>{practice=!practice;e.currentTarget.ariaPressed=practice;renderAll()};
 // paging editors
 $("specs").addEventListener("input",e=>{const t=e.target;
