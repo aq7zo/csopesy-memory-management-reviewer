@@ -126,6 +126,8 @@ sup+.ann{vertical-align:.55em} /* level with the exponent it points at */
 .ldiv .dv{grid-column:1;text-align:right;padding-right:2px}
 .ldiv .dd{border-top:2px solid var(--ink);border-left:2px solid var(--ink);border-top-left-radius:10px}
 .ldiv .sub{border-bottom:1px solid var(--ink)}
+.ldiv.pasum .c2{padding-left:0} /* no divisor bracket in the PA sum, so it starts flush with the PA line */
+.ldiv .fit{border-bottom:0;background:linear-gradient(var(--ink),var(--ink)) 0 100%/calc(100% - 4px) 1px no-repeat} /* the sum line spans the numbers only, not the cell padding */
 .ldiv .ann{grid-column:3}
 .rule{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
 .err{color:var(--bad);font-size:14px}
@@ -644,10 +646,10 @@ function renderTrans(){
   else if(x.why==="invalid")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P}'s entry is marked <b>I</b>. The page is not in memory, so the hardware raises a page fault. ${V("ct","F")} = I, ${MV.PA} = N/A.</div><div class="hint">The frame number in an invalid entry (${e.f}) is never used.</div>`;
   else if(x.why==="badframe")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} points at frame ${e.f}, but memory only has frames 0 to ${num(r.frames-1)}.</div>`;
   else h+=`<div>Page ${V("at",x.P)} maps to frame ${V("ct",x.F)} with bit <b>V</b>, so the access is a <span class="res-hit">Hit</span>.</div>
-    <div>${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")}</div>`+
+    <div class="in2">${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")}</div>`+
     // the sum written out like the long division above: each part labelled by an arrow
-    `<div><div class="ldiv"><span class="c2">${V("ct",x.F)} × ${V("st",num(page))} = ${num(x.F*page)}</span>${ann("ct","Frame (F) × Page Size (PS)")}`+
-    `<span class="c2 sub">+ ${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}`+
+    `<div class="in2"><div class="ldiv pasum"><span class="c2">${V("ct",x.F)} × ${V("st",num(page))} = ${num(x.F*page)}</span>${ann("ct","Frame (F) × Page Size (PS)")}`+
+    `<span class="c2 sub fit">+ ${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}`+
     `<span class="c2"><b>${num(x.PA)}</b></span>${ann("wt","Physical Address (PA)")}</div></div>`;
   // the address in binary: page bits, frame bits (Hit only), offset bits
   h+=bitRow([[x.P,r.p,"at","p"],...(x.res==="Hit"?[[x.F,r.f,"ct","f"]]:[]),[x.d,r.d,"bt","d"]]);
