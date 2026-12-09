@@ -31,7 +31,7 @@
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:430 16px/1.55 var(--body);letter-spacing:-.026em;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 28px;font-variant-numeric:tabular-nums}
-main{max-width:1200px;margin:0 auto;display:grid;gap:12px}
+main{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .credit{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 4px}.credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}.credit a:hover{color:var(--accent)}
 h1,h2,h3{font-family:var(--display);font-weight:650;letter-spacing:-.042em;text-wrap:balance;margin:0;line-height:1.2}
 h2{font-size:1.375rem}
@@ -45,7 +45,7 @@ h3{font-size:15px;letter-spacing:-.03em}
 .top .icon-btn{width:40px;height:40px;background:transparent;border-color:transparent;color:var(--ink-2)}
 .top .icon-btn:hover{background:var(--surface-2);color:var(--ink)}
 .top nav{display:flex;gap:4px;align-items:center;margin-left:auto}
-.top nav a{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-2);text-decoration:none;padding:6px 10px;border-radius:7px}
+.top nav a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px;color:var(--ink-2);text-decoration:none;padding:6px 10px;border-radius:7px}
 .top nav a:hover{color:var(--ink);background:var(--surface-2)}
 html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 72px)}
 p{margin:0}
@@ -246,7 +246,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
   <section class="panel algo-card" style="grid-column:auto;justify-self:center"><div class="tabs" role="tablist" id="modes"></div></section>
 
   <div class="algo-row" id="sched-row">
-    <section class="panel algo-card"><div class="tabs" role="tablist" id="tabs"></div></section>
+    <section class="panel algo-card"><div class="tabs" role="tablist" id="tabs"></div><p class="formula" style="width:0;min-width:100%;text-align:center">The frame allocation exercises from class all use <b>Preemptive SJF (SRTF)</b>. The other schedulers are for extra practice.</p></section>
     <section class="panel qcard" id="qfield"><span class="row" style="gap:6px">Quantum <span class="stepper"><button type="button" data-step="-1" aria-label="Shorter quantum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><input type="number" id="quantum" min="1" aria-label="Quantum in ms"><button type="button" data-step="1" aria-label="Longer quantum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></span> ms</span></section>
   </div>
 
@@ -516,7 +516,7 @@ const ALGOS={
 };
 const MODES={paging:"Paging",wait:"Wait for frames",swap:"Swap oldest waiting",lru:"Swap LRU"};
 let mode="paging",algo="srtf",q=2,practice=false,checked=false;
-try{const m=localStorage.getItem("mem-mode");if(MODES[m])mode=m;const a=localStorage.getItem("mem-algo");if(ALGOS[a])algo=a}catch(e){}
+try{const m=localStorage.getItem("mem-mode");if(MODES[m])mode=m;}catch(e){}
 const pgData=()=>clone(EXAMS.paging);
 const faData=k=>({frames:EXAMS[k].frames,free:[...EXAMS[k].free],slice:EXAMS[k].slice,procs:mkProcs(EXAMS[k].procs)});
 let pg=pgData(),fa={wait:faData("wait"),swap:faData("swap"),lru:faData("lru")};
@@ -788,7 +788,7 @@ function renderAll(){
 $("modes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b||b.dataset.mode===mode)return;mode=b.dataset.mode;fstep=ft=0;$("aslice").value="";
   try{localStorage.setItem("mem-mode",mode)}catch(e){}stop();renderAll()});
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-algo]");if(!b||b.dataset.algo===algo)return;algo=b.dataset.algo;fstep=ft=0;
-  try{localStorage.setItem("mem-algo",algo)}catch(e){}stop();renderAll()});
+  stop();renderAll()});
 $("quantum").addEventListener("input",e=>{const v=parseInt(e.target.value,10);if(v>0){q=v;fstep=ft=0;renderModes();recomputeFrames()}});
 $("quantum").addEventListener("change",e=>e.target.value=q);
 $("qfield").addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(!b)return;const i=$("quantum"),v=(parseInt(i.value,10)||0)+ +b.dataset.step;if(v<1)return;i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}))});
@@ -820,7 +820,7 @@ $("freelist").addEventListener("change",e=>e.target.value=D().free.join(", "));
 $("ptable").addEventListener("input",e=>{const t=e.target;if(!t.dataset.k)return;const v=parseInt(t.value,10);if(isNaN(v))return;D().procs[t.dataset.i][t.dataset.k]=Math.max(t.dataset.k==="at"?0:1,v);recomputeFrames()});
 $("ptable").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;const d=D();d.procs.splice(+b.dataset.del,1);d.procs.forEach((p,i)=>p.id="P"+(i+1));renderProcs();recomputeFrames()});
 $("fa-add").onclick=()=>{const d=D(),l=d.procs[d.procs.length-1];d.procs.push({id:"P"+(d.procs.length+1),at:l?l.at+1:0,bt:3,pages:l?l.pages:4,pr:d.procs.length+1});renderProcs();recomputeFrames()};
-$("fa-reset").onclick=()=>{fa[mode]=faData(mode);fstep=ft=0;$("aslice").value="";renderAll()};
+$("fa-reset").onclick=()=>{fa[mode]=faData(mode);algo="srtf";fstep=ft=0;$("aslice").value="";renderAll()};
 $("fa-rand").onclick=()=>{const r=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1)),pages=r(2,4),n=r(4,6),m=pages*r(2,4)+r(0,2);let at=0;
   fa[mode]={frames:m,free:[...Array(m).keys()].sort(()=>Math.random()-.5),slice:r(3,9),
     procs:[...Array(n)].map((_,i)=>({id:"P"+(i+1),at:i?at+=r(0,3):0,bt:r(2,11),pages,pr:r(1,5)}))};fstep=ft=0;$("aslice").value="";renderAll()};
