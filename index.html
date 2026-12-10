@@ -129,6 +129,18 @@ sup+.ann{vertical-align:.55em} /* level with the exponent it points at */
 .ldiv.pasum .c2{padding-left:0} /* no divisor bracket in the PA sum, so it starts flush with the PA line */
 .ldiv .fit{border-bottom:0;background:linear-gradient(var(--ink),var(--ink)) 0 100%/calc(100% - 4px) 1px no-repeat} /* the sum line spans the numbers only, not the cell padding */
 .ldiv .ann{grid-column:3}
+/* decimal to hex: a staircase of divisions by 16, the remainders in a column with an arrow up the way they are read */
+.hexdiv{display:inline-flex;align-items:stretch;gap:10px;font-variant-numeric:tabular-nums;margin:6px 0 2px;font-size:17px}
+.hexdiv .rows{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:22px}
+.hexdiv .rows>*{padding:2px 0}
+.hexdiv .dr{display:inline-flex;align-items:center;gap:4px;justify-self:start}
+.hexdiv .dr i{font-style:normal;color:var(--muted)}
+.hexdiv .dr b{font-weight:500;padding:2px 10px;border-top:2px solid var(--ink);border-left:2px solid var(--ink);border-top-left-radius:10px}
+.hexdiv .dr b.z{border:0;font-weight:400;color:var(--muted)}
+.hexdiv .hd{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.hexdiv .hd,.hexdiv .rem{text-align:center}
+.hexdiv .up{width:0;align-self:stretch;border-left:1.5px solid var(--ink);position:relative;margin:4px 6px 4px 0}
+.hexdiv .up::before{content:"";position:absolute;top:-1px;left:-4.5px;border-left:4.5px solid transparent;border-right:4.5px solid transparent;border-bottom:7px solid var(--ink)}
 .rule{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
 .cmp{margin:4px 0 10px;font-size:14px}.cmp td:first-child{font-weight:600}
 .cmp th,.cmp td{white-space:normal;min-width:7.5em} /* wraps on a phone so a label and one mode fit side by side */
@@ -221,9 +233,11 @@ tr[data-x]{cursor:pointer}
 .viz-grid>div{display:grid;gap:8px;min-width:0}
 .viz-grid>.queues{flex:1 1 260px}
 /* practice */
-#practice{display:inline-flex;align-items:center;gap:8px}
-#practice .box{width:14px;height:14px;border:1.5px solid var(--muted);border-radius:3px}
-#practice[aria-pressed=true] .box{background:var(--accent);border-color:var(--accent)}
+#practice,#pg-hex{display:inline-flex;align-items:center;gap:8px}
+#practice .box,#pg-hex .box{width:14px;height:14px;border:1.5px solid var(--muted);border-radius:3px}
+#practice[aria-pressed=true] .box,#pg-hex[aria-pressed=true] .box{background:var(--accent);border-color:var(--accent)}
+#pg-hex{gap:6px;margin-left:auto}
+#pt input[type=text]{width:64px;text-align:center}
 .practice input,.practice select{width:100px}
 .practice input.wide{width:130px}
 input.ok,select.ok{border-color:var(--good);background:var(--good-soft)}
@@ -278,7 +292,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
   <div id="paging-view" class="split">
       <section class="panel side">
         <h2>System specifications</h2>
-        <div class="row" style="gap:6px"><button id="pg-rand" type="button" class="ghost">Randomize</button><button id="pg-reset" type="button" class="ghost">Reset to exam data</button></div>
+        <div class="row" style="gap:6px"><button id="pg-rand" type="button" class="ghost">Randomize</button><button id="pg-reset" type="button" class="ghost">Reset to exam data</button><button id="pg-hex" type="button" class="ghost" aria-pressed="false" title="Show addresses, pages and frames in hexadecimal, as the exam paper does"><span class="box" aria-hidden="true"></span>Hex</button></div>
         <div id="specs" style="display:grid;gap:8px"></div>
         <p class="err" id="pg-err" hidden></p>
         <div class="row between"><h3>Page table</h3><button id="pg-add" type="button">Add page</button></div>
@@ -303,7 +317,7 @@ input.no,select.no{border-color:var(--bad);background:var(--bad-soft)}
     </section>
     <section class="panel">
       <h2>Part 2: Logical to physical address translation</h2>
-      <p class="formula">Decimal answers. Invalid frame: <b>I</b>. Invalid physical address: <b>N/A</b>. Result: <b>Hit</b> or <b>Trap</b>. Click a row to step through it.</p>
+      <p class="formula" id="xnote"></p>
       <div class="scroll"><table id="xtable"></table></div>
     </section>
     </div>
@@ -534,6 +548,15 @@ const $=id=>document.getElementById(id);
 const col=i=>`var(--p${i%8+1})`;
 const pid=(id,i)=>`<span class="pid"><span class="dot" style="--c:${col(i)}"></span>${id}</span>`;
 const num=x=>typeof x==="number"?x.toLocaleString("en-US"):x;
+/* Hex mode: the exam paper writes the translation table in hex, padded to the column width.
+   HW = those widths in hex digits (LA and PA 32-bit, P and F 8-bit, d 16-bit). fmt pads, sz doesn't
+   (sizes, products and counts have no column). Parameter answers (bit counts, page counts) stay decimal. */
+const HW={la:8,P:2,d:4,F:2,PA:8};
+const hx=(v,w)=>v.toString(16).toUpperCase().padStart(w,"0");
+// decimal to hex by repeated division by 16: each step is {n, q, r}, and the remainders read bottom to top are the digits
+const hexSteps=v=>{const s=[];let n=v;do{const r=n%16;s.push({n,q:(n-r)/16,r:r.toString(16).toUpperCase()});n=(n-r)/16}while(n);return s};
+const fmt=(v,k)=>typeof v!=="number"?v:hex?hx(v,HW[k]):num(v);
+const sz=v=>typeof v!=="number"?v:hex?hx(v,0):num(v);
 const V=(k,t)=>`<span class="v v-${k}">${t}</span>`;
 const ann=(k,t)=>`<span class="ann v-${k}">${t}</span>`; // label whose arrow points back at the value before it
 const pow=k=>`2<sup>${k}</sup>`;
@@ -549,7 +572,7 @@ const ALGOS={
   rr:{name:"Round Robin",full:"Round Robin",how:"Processes take turns from a first-in, first-out ready queue. Each one runs for at most one quantum.",rule:"New arrivals join the ready queue before the process whose quantum ran out."}
 };
 const MODES={paging:"Paging",wait:"Wait for frames",swap:"Swap oldest waiting",lru:"Swap LRU"};
-let mode="paging",algo="srtf",q=2,practice=false,checked=false;
+let mode="paging",algo="srtf",q=2,practice=false,checked=false,hex=false;
 try{const m=localStorage.getItem("mem-mode");if(MODES[m])mode=m;}catch(e){}
 const pgData=()=>clone(EXAMS.paging);
 const faData=k=>({frames:EXAMS[k].frames,free:[...EXAMS[k].free],slice:EXAMS[k].slice,procs:mkProcs(EXAMS[k].procs)});
@@ -610,12 +633,16 @@ function renderHow(){
 /* ---------- paging view ---------- */
 let pres=null,tstep=0;
 const bytes=([v,u])=>v*UNITS[u];
+/* an editable number that takes hex while hex mode is on (type=number can't hold "1004" as hex) */
+const hexin=(attr,v,k,lbl)=>hex
+  ? `<input type="text" inputmode="text" spellcheck="false" ${attr} value="${hx(v,HW[k])}" aria-label="${lbl} in hex">`
+  : `<input type="number" min="0" ${attr} value="${v}" aria-label="${lbl}">`;
 function renderSpecs(){
   const spec=(k,label)=>`<label class="spec"><span>${label}</span><input type="number" min="1" data-spec="${k}" value="${pg[k][0]}" aria-label="${label} value"><select data-unit="${k}" aria-label="${label} unit">${Object.keys(UNITS).map(u=>`<option${u===pg[k][1]?" selected":""}>${u}</option>`).join("")}</select><span class="formula" id="pow-${k}"></span></label>`;
   $("specs").innerHTML=spec("las","Logical address space")+spec("pas","Physical memory")+spec("page","Page (and frame) size");
   $("pt").innerHTML=`<thead><tr><th class="num">${V("at","Page (P)")}</th><th class="num">${V("ct","F")}</th><th class="num">Valid bit</th><th></th></tr></thead><tbody>`+
-    pg.table.map((e,i)=>`<tr data-pg="${i}"><td class="num">${i}</td><td class="num"><input type="number" min="0" data-f="${i}" value="${e.f}" aria-label="Frame for page ${i}"></td><td class="num"><select data-v="${i}" aria-label="Valid bit for page ${i}"><option value="1"${e.v?" selected":""}>V</option><option value="0"${e.v?"":" selected"}>I</option></select></td><td>${pg.table.length>1&&i===pg.table.length-1?`<button class="ghost" type="button" data-delpg aria-label="Remove page ${i}">${IC.x}</button>`:""}</td></tr>`).join("")+"</tbody>";
-  $("addrs").innerHTML=pg.addrs.map((a,i)=>`<span class="chip addr"><input type="number" min="0" data-la="${i}" value="${a}" aria-label="Logical address ${i+1}">${pg.addrs.length>1?`<button class="ghost" type="button" data-della="${i}" aria-label="Remove address ${i+1}">${IC.x}</button>`:""}</span>`).join("");
+    pg.table.map((e,i)=>`<tr data-pg="${i}"><td class="num">${i}</td><td class="num">${hexin(`data-f="${i}"`,e.f,"F",`Frame for page ${i}`)}</td><td class="num"><select data-v="${i}" aria-label="Valid bit for page ${i}"><option value="1"${e.v?" selected":""}>V</option><option value="0"${e.v?"":" selected"}>I</option></select></td><td>${pg.table.length>1&&i===pg.table.length-1?`<button class="ghost" type="button" data-delpg aria-label="Remove page ${i}">${IC.x}</button>`:""}</td></tr>`).join("")+"</tbody>";
+  $("addrs").innerHTML=pg.addrs.map((a,i)=>`<span class="chip addr">${hexin(`data-la="${i}"`,a,"la",`Logical address ${i+1}`)}${pg.addrs.length>1?`<button class="ghost" type="button" data-della="${i}" aria-label="Remove address ${i+1}">${IC.x}</button>`:""}</span>`).join("");
 }
 function recomputePaging(){
   pres=paging({las:bytes(pg.las),pas:bytes(pg.pas),page:bytes(pg.page),table:pg.table,addrs:pg.addrs});
@@ -638,12 +665,21 @@ function renderParams(){
 }
 function renderX(){
   const r=pres;if(r.err){$("xtable").innerHTML="";return}
-  const cell=(v,kind,lbl)=>practice?`<td class="num practice"><input type="text" data-ans="${v}" data-kind="${kind}" aria-label="${lbl}"></td>`:`<td class="num">${kind==="num"?v:v==="Hit"?`<span class="res-hit">Hit</span>`:v==="Trap"?`<span class="res-trap">Trap</span>`:v}</td>`;
-  $("xtable").innerHTML=`<thead><tr><th class="num">Logical address (LA)</th><th class="num">${V("at","Page (P)")}</th><th class="num">${V("bt","Offset (d)")}</th><th class="num">${V("ct","F")}</th><th class="num">Physical address (PA)</th><th class="num">Result</th></tr></thead><tbody>`+
-    r.rows.map((x,k)=>`<tr data-x="${k}"${!practice&&k===tstep?' class="hl"':""}><td class="num">${num(x.la)}</td>${cell(x.P,"num",`LA ${x.la} page`)}${cell(x.d,"num",`LA ${x.la} offset`)}${cell(x.F,x.F==="I"?"text":"num",`LA ${x.la} frame`)}${cell(x.PA,x.PA==="N/A"?"text":"num",`LA ${x.la} physical address`)}${cell(x.res,"text",`LA ${x.la} result`)}</tr>`).join("")+"</tbody>";
+  const cell=(v,kind,lbl)=>practice?`<td class="num practice"><input type="text" data-ans="${v}" data-kind="${kind}" aria-label="${lbl}"></td>`:`<td class="num">${v==="Hit"?`<span class="res-hit">Hit</span>`:v==="Trap"?`<span class="res-trap">Trap</span>`:v}</td>`;
+  const K=v=>typeof v!=="number"?"text":hex?"hex":"num",hd=hex?" (hex)":"";
+  $("xnote").innerHTML=(hex?`Hexadecimal answers, padded to the column width: ${V("at","P")} and ${V("ct","F")} 2 digits, ${V("bt","d")} 4, LA and PA 8. `
+    :"Decimal answers. ")+`Invalid frame: <b>I</b>. Invalid physical address: <b>N/A</b>. Result: <b>Hit</b> or <b>Trap</b> (<b>H</b> or <b>T</b> is accepted). Click a row to step through it.`;
+  $("xtable").innerHTML=`<thead><tr><th class="num">Logical address (LA)${hd}</th><th class="num">${V("at","Page (P)")}${hd}</th><th class="num">${V("bt","Offset (d)")}${hd}</th><th class="num">${V("ct","F")}${hd}</th><th class="num">Physical address (PA)${hd}</th><th class="num">Result</th></tr></thead><tbody>`+
+    r.rows.map((x,k)=>`<tr data-x="${k}"${!practice&&k===tstep?' class="hl"':""}><td class="num">${fmt(x.la,"la")}</td>${cell(fmt(x.P,"P"),K(x.P),`LA ${x.la} page`)}${cell(fmt(x.d,"d"),K(x.d),`LA ${x.la} offset`)}${cell(fmt(x.F,"F"),K(x.F),`LA ${x.la} frame`)}${cell(fmt(x.PA,"PA"),K(x.PA),`LA ${x.la} physical address`)}${cell(x.res,"res",`LA ${x.la} result`)}</tr>`).join("")+"</tbody>";
 }
+/* the division staircase: one row per step, each indented under the last, the remainders in their own column.
+   The final 0 quotient sits under the last bracket, as it is written by hand. */
+const hexDiv=v=>{const S=hexSteps(v),ind=i=>`style="padding-left:${i*18}px"`;
+  return `<div class="hexdiv"><div class="rows"><span></span><span class="hd">Remainders</span>`+
+    S.map((s,i)=>`<span class="dr" ${ind(i)}><i>16</i><b>${num(s.n)}</b></span><span class="rem">${V("wt",s.r)}</span>`).join("")+
+    `<span class="dr" ${ind(S.length)}><b class="z">0</b></span><span></span></div><span class="up" aria-hidden="true"></span></div>`};
 // groups: [value, width in bits, colour key, name]; a zero-width group is left out
-const bitRow=gs=>`<div class="bits">${gs.filter(([,w])=>w>0).map(([v,w,k,nm])=>`<span class="bwrap"><span class="bgrp v-${k}">${[...v.toString(2).padStart(w,"0")].map(b=>`<i>${b}</i>`).join("")}</span><span class="bcap">${nm} = ${num(v)}, ${w} bits</span></span>`).join("")}</div>`;
+const bitRow=gs=>`<div class="bits">${gs.filter(([,w])=>w>0).map(([v,w,k,nm])=>`<span class="bwrap"><span class="bgrp v-${k}">${[...v.toString(2).padStart(w,"0")].map(b=>`<i>${b}</i>`).join("")}</span><span class="bcap">${nm} = ${sz(v)}, ${w} bits</span></span>`).join("")}</div>`;
 function renderTrans(){
   const r=pres;
   document.querySelectorAll("#pt tr[data-pg]").forEach(tr=>tr.classList.remove("hl"));
@@ -652,8 +688,11 @@ function renderTrans(){
   const x=r.rows[tstep],page=bytes(pg.page),las=bytes(pg.las),e=pg.table[x.P];
   // "2 KB = 2^1 × 2^10 = 2^11": where each power of two comes from
   const why=([v,u])=>{const k=log2(v*UNITS[u]);return u==="B"?`${num(v)} B = ${pow(k)}`:`${num(v)} ${u} = ${pow(log2(v))} × ${pow(log2(UNITS[u]))} = ${pow(k)}`};
-  const at=`Address ${tstep+1} of ${r.rows.length}`,la=`<div>${V("tat","Logical Address (LA)")} = <b>${num(x.la)}</b></div>`;
-  if(x.why==="out")return $("tr").innerHTML=`<span class="label">${at}</span>`+la+`<div class="res-trap">${num(x.la)} is outside the logical address space, which runs from 0 to ${num(las-1)}. The access traps.</div>`;
+  /* In hex mode the arithmetic is still done in decimal: convert the given hex, divide and add in decimal, then give
+     each answer in both bases. dec() is the decimal form beside a hex value, and nothing at all in decimal mode. */
+  const dec=v=>hex?`<span class="hint">= ${num(v)} in decimal</span>`:"";
+  const at=`Address ${tstep+1} of ${r.rows.length}`,la=`<div>${V("tat","Logical Address (LA)")} = <b>${fmt(x.la,"la")}</b> ${dec(x.la)}</div>`;
+  if(x.why==="out")return $("tr").innerHTML=`<span class="label">${at}</span>`+la+`<div class="res-trap">${fmt(x.la,"la")} is outside the logical address space, which runs from 0 to ${sz(las-1)}. The access traps.</div>`;
   // sections follow the five How to answer steps
   const st=(n,t)=>`<div class="label sec">${n}. ${t}</div>`;
   let h=st(1,"Write every size as a power of two")+
@@ -668,23 +707,29 @@ function renderTrans(){
     `<div>${MV.Frames} = ${pow("f bits")} = ${pow(r.f)} = ${num(r.frames)}</div>`+
     // steps 1 to 3 are the same for every address: a rule sets off the part that changes per address
     `<div class="label sec split">4. Split the logical address – ${at}</div>`+la+
-    `<div class="in2">${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)}</div>`+
-    // long division: P is the quotient, d the remainder
-    `<div class="in2"><div class="ldiv"><span class="c2">${V("at",x.P)}</span>${ann("at","Page Number (P)")}`+
+    `<div class="in2">${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)} ${hex?'<span class="hint">(in decimal)</span>':""}</div>`+
+    // long division in decimal: P is the quotient, d the remainder
+    `<div class="in2"><div class="ldiv"><span class="c2">${V("at",num(x.P))}</span>${ann("at","Page Number (P)")}`+
     `<span class="dv">${V("st",num(page))}</span><span class="c2 dd">${V("tat",num(x.la))}</span><span></span>`+
     `<span class="c2 sub">− ${num(x.P*page)}</span><span></span>`+
-    `<span class="c2">${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}</div></div>`;
+    `<span class="c2">${V("bt",num(x.d))}</span>${ann("bt","Page Offset (d)")}</div></div>`+
+    (hex?`<div class="in2">${V("at","P")} = ${V("at",fmt(x.P,"P"))} ${dec(x.P)}, ${V("bt","d")} = ${V("bt",fmt(x.d,"d"))} ${dec(x.d)}</div>`:"");
   const row=document.querySelector(`#pt tr[data-pg="${x.P}"]`);if(row)row.classList.add("hl");
-  h+=st(5,`Look up page ${x.P} in the page table`);
-  if(x.why==="missing")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} is not in the page table, so the access is invalid. ${V("ct","F")} = I, ${MV.PA} = N/A.</div>`;
-  else if(x.why==="invalid")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P}'s entry is marked <b>I</b>. The page is not in memory, so the hardware raises a page fault. ${V("ct","F")} = I, ${MV.PA} = N/A.</div><div class="hint">The frame number in an invalid entry (${e.f}) is never used.</div>`;
-  else if(x.why==="badframe")h+=`<div><span class="res-trap">Trap.</span> Page ${x.P} points at frame ${e.f}, but memory only has frames 0 to ${num(r.frames-1)}.</div>`;
-  else h+=`<div>Page ${V("at",x.P)} maps to frame ${V("ct",x.F)} with bit <b>V</b>, so the access is a <span class="res-hit">Hit</span>.</div>
-    <div class="in2">${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")}</div>`+
+  const P=fmt(x.P,"P");
+  h+=st(5,`Look up page ${P} in the page table`);
+  if(x.why==="missing")h+=`<div><span class="res-trap">Trap.</span> Page ${P} is not in the page table, so the access is invalid. ${V("ct","F")} = I, ${MV.PA} = N/A.</div>`;
+  else if(x.why==="invalid")h+=`<div><span class="res-trap">Trap.</span> Page ${P}'s entry is marked <b>I</b>. The page is not in memory, so the hardware raises a page fault. ${V("ct","F")} = I, ${MV.PA} = N/A.</div><div class="hint">The frame number in an invalid entry (${fmt(e.f,"F")}) is never used.</div>`;
+  else if(x.why==="badframe")h+=`<div><span class="res-trap">Trap.</span> Page ${P} points at frame ${fmt(e.f,"F")}, but memory only has frames 0 to ${sz(r.frames-1)}.</div>`;
+  else h+=`<div>Page ${V("at",P)} maps to frame ${V("ct",fmt(x.F,"F"))} ${dec(x.F)} with bit <b>V</b>, so the access is a <span class="res-hit">Hit</span>.</div>
+    <div class="in2">${MV.PA} = (${V("ct","F")} × ${MV.PS}) + ${V("bt","d")} ${hex?'<span class="hint">(in decimal)</span>':""}</div>`+
     // the sum written out like the long division above: each part labelled by an arrow
-    `<div class="in2"><div class="ldiv pasum"><span class="c2">${V("ct",x.F)} × ${V("st",num(page))} = ${num(x.F*page)}</span>${ann("ct","Frame (F) × Page Size (PS)")}`+
-    `<span class="c2 sub fit">+ ${V("bt",x.d)}</span>${ann("bt","Page Offset (d)")}`+
-    `<span class="c2"><b>${num(x.PA)}</b></span>${ann("wt","Physical Address (PA)")}</div></div>`;
+    `<div class="in2"><div class="ldiv pasum"><span class="c2">${V("ct",num(x.F))} × ${V("st",num(page))} = ${num(x.F*page)}</span>${ann("ct","Frame (F) × Page Size (PS)")}`+
+    `<span class="c2 sub fit">+ ${V("bt",num(x.d))}</span>${ann("bt","Page Offset (d)")}`+
+    `<span class="c2"><b>${num(x.PA)}</b></span>${ann("wt","Physical Address (PA)")}</div></div>`+
+    // the decimal answer turned into hex: divide by 16 until the quotient is 0, then read the remainders upward
+    (hex?`<div class="in2">Convert ${num(x.PA)} to hex: divide by 16 and read the remainders bottom to top.</div>`+
+      `<div class="in2">${hexDiv(x.PA)}</div>`+
+      `<div class="in2">${MV.PA} = ${V("wt",fmt(x.PA,"PA"))} ${dec(x.PA)}</div>`:"");
   // the address in binary: page bits, frame bits (Hit only), offset bits
   h+=bitRow([[x.P,r.p,"at","p"],...(x.res==="Hit"?[[x.F,r.f,"ct","f"]]:[]),[x.d,r.d,"bt","d"]]);
   $("tr").innerHTML=h;
@@ -845,7 +890,10 @@ function calc(){
 }
 
 /* ---------- practice ---------- */
-const norm={num:s=>String(s).replace(/[\s,]/g,""),text:s=>String(s).trim().toLowerCase().replace(/\s+/g,""),list:s=>String(s).split(/[^0-9]+/).filter(Boolean).join(",")};
+const norm={num:s=>String(s).replace(/[\s,]/g,""),text:s=>String(s).trim().toLowerCase().replace(/\s+/g,""),list:s=>String(s).split(/[^0-9]+/).filter(Boolean).join(","),
+  // hex: compare by value, so 6004, 0x6004 and 00006004 all pass. res: the exam's H and T count as Hit and Trap.
+  hex:s=>{const t=String(s).replace(/[\s,]/g,"").replace(/^0x/i,""),v=parseInt(t,16);return /^[0-9a-f]+$/i.test(t)?String(v):"?"+t},
+  res:s=>{const t=String(s).trim().toLowerCase();return t==="h"?"hit":t==="t"?"trap":t}};
 function applyLock(){
   const lock=practice&&!checked;
   $("paging-view").classList.toggle("hide-work",lock);$("trpanel").hidden=lock;$("viz").hidden=lock;
@@ -885,14 +933,15 @@ $("specs").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.spec){const v=+t.value;if(v>0){pg[t.dataset.spec][0]=v;recomputePaging()}}
   else if(t.dataset.unit){pg[t.dataset.unit][1]=t.value;recomputePaging()}});
 $("pt").addEventListener("input",e=>{const t=e.target;
-  if(t.dataset.f!==undefined){const v=parseInt(t.value,10);if(v>=0){pg.table[+t.dataset.f].f=v;recomputePaging()}}
+  if(t.dataset.f!==undefined){const v=parseInt(t.value,hex?16:10);if(v>=0){pg.table[+t.dataset.f].f=v;recomputePaging()}}
   else if(t.dataset.v!==undefined){pg.table[+t.dataset.v].v=t.value==="1";recomputePaging()}});
 $("pt").addEventListener("click",e=>{if(e.target.closest("[data-delpg]")){pg.table.pop();renderSpecs();recomputePaging()}});
 $("pg-add").onclick=()=>{pg.table.push({f:0,v:true});renderSpecs();recomputePaging()};
-$("addrs").addEventListener("input",e=>{const t=e.target;if(t.dataset.la===undefined)return;const v=parseInt(t.value,10);if(v>=0){pg.addrs[+t.dataset.la]=v;recomputePaging()}});
+$("addrs").addEventListener("input",e=>{const t=e.target;if(t.dataset.la===undefined)return;const v=parseInt(t.value,hex?16:10);if(v>=0){pg.addrs[+t.dataset.la]=v;recomputePaging()}});
 $("addrs").addEventListener("click",e=>{const b=e.target.closest("[data-della]");if(!b)return;pg.addrs.splice(+b.dataset.della,1);renderSpecs();recomputePaging()});
 $("la-add").onclick=()=>{const p=bytes(pg.page);pg.addrs.push(Math.floor(Math.random()*pg.table.length*p));renderSpecs();recomputePaging()};
 $("pg-reset").onclick=()=>{pg=pgData();tstep=0;renderAll()};
+$("pg-hex").onclick=e=>{hex=!hex;e.currentTarget.ariaPressed=hex;renderAll()};
 $("pg-rand").onclick=()=>{const r=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1)),d=r(9,13),lb=d+r(10,18),pb=lb+r(-2,4);
   const toU=b=>{const u=b>=30?"GB":b>=20?"MB":b>=10?"KB":"B";return[2**(b-{B:0,KB:10,MB:20,GB:30}[u]),u]};
   const nf=Math.min(2**(pb-d),64);pg={las:toU(lb),pas:toU(pb),page:toU(d),table:[...Array(8)].map(()=>({f:r(0,nf-1),v:Math.random()>.2})),

@@ -88,4 +88,20 @@ for (let iter = 0; iter < 1500; iter++) {
     cases++;
   }
 }
+// Hex mode: the padded display and the practice-mode marking, cut out of the render section
+const { hx, hexSteps, norm } = new Function(cut(html, "const HW={la:8", "const fmt=") +
+  cut(html, "const norm={num:", "function applyLock") + "return{hx,hexSteps,norm}")();
+assert.deepStrictEqual([hx(12, 2), hx(24580, 8), hx(40960, 8), hx(2052, 8), hx(4, 4)],
+  ["0C", "00006004", "0000A000", "00000804", "0004"], "hex column widths");
+// the exam's padded hex, a bare hex answer and an 0x-prefixed one all mark the same
+assert.strictEqual(new Set(["00006004", "6004", "0x6004"].map(norm.hex)).size, 1, "hex marked by value");
+assert.notStrictEqual(norm.hex("6004"), norm.hex("6005"), "different hex values differ");
+assert.strictEqual(norm.hex("zz"), "?zz", "non-hex is never a match");
+assert.deepStrictEqual(["H", "h", "Hit", "T", "trap"].map(norm.res), ["hit", "hit", "hit", "trap", "trap"], "H and T accepted");
+
+// the remainders of the repeated division by 16, read bottom to top, spell the hex answer
+[24580, 910, 2052, 40960, 0, 15].forEach(v =>
+  assert.strictEqual(hexSteps(v).map(s => s.r).reverse().join(""), hx(v, 0), "hex by repeated division: " + v));
+assert.deepStrictEqual(hexSteps(910).map(s => [s.n, s.q, s.r]), [[910, 56, "E"], [56, 3, "8"], [3, 0, "3"]], "910 = 38E");
+
 console.log(`all checks passed (${cases} randomized runs)`);
