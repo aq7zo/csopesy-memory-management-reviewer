@@ -116,7 +116,7 @@ sup{line-height:0} /* a superscript must not make its line taller than the rows 
 .eq .sec~:not(.sec){padding-left:16px} /* indent each step's content under its number */
 .ln{display:block;padding-left:12px} /* one variable per line */
 /* a label to the right of a result, its arrow pointing back at the number it names */
-.ann{margin-left:8px;font-size:13px;font-weight:600;color:var(--c,var(--muted));white-space:nowrap}
+.ann{margin:0 6px 0 8px;font-size:13px;font-weight:600;color:var(--c,var(--muted));white-space:nowrap} /* the right margin keeps a label off anything that continues the line after it */
 .ann::before{content:"⟵ "}
 sup+.ann{vertical-align:.55em} /* level with the exponent it points at */
 /* long division: quotient on top, divisor ) dividend, product, remainder */
@@ -129,6 +129,11 @@ sup+.ann{vertical-align:.55em} /* level with the exponent it points at */
 .ldiv.pasum .c2{padding-left:0} /* no divisor bracket in the PA sum, so it starts flush with the PA line */
 .ldiv .fit{border-bottom:0;background:linear-gradient(var(--ink),var(--ink)) 0 100%/calc(100% - 4px) 1px no-repeat} /* the sum line spans the numbers only, not the cell padding */
 .ldiv .ann{grid-column:3}
+/* hex to decimal: one row per digit, the columns kept apart so the products line up over the rule */
+.hexexp{display:inline-grid;grid-template-columns:repeat(5,auto);align-items:center;font-variant-numeric:tabular-nums;margin:6px 0 4px;column-gap:8px}
+.hexexp>*{padding:2px 0;text-align:right}
+.hexexp .l,.hexexp .ann{text-align:left} /* the equals signs line up on the left, the products on the right over the rule */
+.hexexp .tot{border-top:1px solid var(--ink);font-weight:600;padding-top:3px}
 /* decimal to hex: a staircase of divisions by 16, the remainders in a column with an arrow up the way they are read */
 .hexdiv{display:inline-flex;align-items:stretch;gap:10px;font-variant-numeric:tabular-nums;margin:6px 0 2px;font-size:17px}
 .hexdiv .rows{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:22px}
@@ -161,7 +166,7 @@ th .v{background:none;padding:0}
 .chip.pick{border-color:var(--ink);background:var(--ink);color:var(--surface)}
 .chip small{color:inherit;opacity:.7}
 .chip.addr{padding:2px 2px 2px 4px}
-.chip.addr input{width:84px}
+.chip.addr input{width:11ch} /* room for 8 hex digits, and for a decimal address with its separators */
 .chip.fr{width:var(--cell);justify-content:center;padding:2px 0}
 .chip.fr.used{color:var(--muted);background:var(--idle);border-color:transparent}
 .chip.fr.take{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:600}
@@ -555,6 +560,10 @@ const HW={la:8,P:2,d:4,F:2,PA:8};
 const hx=(v,w)=>v.toString(16).toUpperCase().padStart(w,"0");
 // decimal to hex by repeated division by 16: each step is {n, q, r}, and the remainders read bottom to top are the digits
 const hexSteps=v=>{const s=[];let n=v;do{const r=n%16;s.push({n,q:(n-r)/16,r:r.toString(16).toUpperCase()});n=(n-r)/16}while(n);return s};
+/* hex to decimal the other way: each digit times 16 to its place, counting from the ones digit.
+   Leading zeros carry nothing, so the expansion starts at the first digit that does: {c, k, d, p} = digit, place, its
+   value, 16^place. */
+const decSteps=v=>{const s=hx(v,0);return[...s].map((c,i)=>({c,k:s.length-1-i,d:parseInt(c,16),p:16**(s.length-1-i)}))};
 const fmt=(v,k)=>typeof v!=="number"?v:hex?hx(v,HW[k]):num(v);
 const sz=v=>typeof v!=="number"?v:hex?hx(v,0):num(v);
 const V=(k,t)=>`<span class="v v-${k}">${t}</span>`;
@@ -600,7 +609,7 @@ function renderHow(){
     steps=[`Write every size as a power of two. The exponent is the number of bits.`+ln(`1 KB = ${pow(10)}, 1 MB = ${pow(20)}, 1 GB = ${pow(30)} bytes`,
         `${MV.LAS} = 128 MB = ${pow(7)} × ${pow(20)} = ${pow(27)}${ann("tat","LAS bits")}`,
         `${MV.PAS} = 512 MB = ${pow(9)} × ${pow(20)} = ${pow(29)}${ann("wt","PAS bits")}`,
-        `${MV.PS} = 2 KB = ${pow(1)} × ${pow(10)} = ${pow(11)}${ann("bt","Page Offset (d) bits")}`),
+        `${MV.PS} = 2 KB = ${pow(1)} × ${pow(10)} = ${pow(11)}${ann("bt","Page Offset (d) bits")} = 2,048`),
       `Count the bits.`+ln(`${V("at","p")} bits = ${MV.LAS} bits − ${V("bt","d")} bits`,`${V("ct","f")} bits = ${MV.PAS} bits − ${V("bt","d")} bits`),
       `Count the pages and frames.`+ln(`${MV.Pages} = ${pow("p bits")}`,`${MV.Frames} = ${pow("f bits")}`),
       `Split each logical address.`+ln(`${MV.LA} ÷ ${MV.PS}, dropping the remainder = ${V("at","P")}${ann("at","Page Number (P)")}`,`${MV.LA} mod ${MV.PS} = ${V("bt","d")}${ann("bt","Page Offset (d)")}`),
@@ -672,6 +681,10 @@ function renderX(){
   $("xtable").innerHTML=`<thead><tr><th class="num">Logical address (LA)${hd}</th><th class="num">${V("at","Page (P)")}${hd}</th><th class="num">${V("bt","Offset (d)")}${hd}</th><th class="num">${V("ct","F")}${hd}</th><th class="num">Physical address (PA)${hd}</th><th class="num">Result</th></tr></thead><tbody>`+
     r.rows.map((x,k)=>`<tr data-x="${k}"${!practice&&k===tstep?' class="hl"':""}><td class="num">${fmt(x.la,"la")}</td>${cell(fmt(x.P,"P"),K(x.P),`LA ${x.la} page`)}${cell(fmt(x.d,"d"),K(x.d),`LA ${x.la} offset`)}${cell(fmt(x.F,"F"),K(x.F),`LA ${x.la} frame`)}${cell(fmt(x.PA,"PA"),K(x.PA),`LA ${x.la} physical address`)}${cell(x.res,"res",`LA ${x.la} result`)}</tr>`).join("")+"</tbody>";
 }
+// the expansion: digit × 16^place, then the digit's value × that place value, then the product, summed under a rule
+const hexExp=(v,k,lbl)=>`<div class="hexexp">`+
+  decSteps(v).map(s=>`<span>${V("tat",s.c)} × 16<sup>${s.k}</sup></span><span class="l">= ${s.d} × ${num(s.p)}</span><span class="l">=</span><span>${num(s.d*s.p)}</span><span></span>`).join("")+
+  `<span></span><span></span><span></span><span class="tot">${num(v)}</span>${ann(k,lbl)}</div>`;
 /* the division staircase: one row per step, each indented under the last, the remainders in their own column.
    The final 0 quotient sits under the last bracket, as it is written by hand. */
 const hexDiv=v=>{const S=hexSteps(v),ind=i=>`style="padding-left:${i*18}px"`;
@@ -691,14 +704,17 @@ function renderTrans(){
   /* In hex mode the arithmetic is still done in decimal: convert the given hex, divide and add in decimal, then give
      each answer in both bases. dec() is the decimal form beside a hex value, and nothing at all in decimal mode. */
   const dec=v=>hex?`<span class="hint">= ${num(v)} in decimal</span>`:"";
-  const at=`Address ${tstep+1} of ${r.rows.length}`,la=`<div>${V("tat","Logical Address (LA)")} = <b>${fmt(x.la,"la")}</b> ${dec(x.la)}</div>`;
-  if(x.why==="out")return $("tr").innerHTML=`<span class="label">${at}</span>`+la+`<div class="res-trap">${fmt(x.la,"la")} is outside the logical address space, which runs from 0 to ${sz(las-1)}. The access traps.</div>`;
+  // one hex digit converts itself, so the expansion is only drawn when there is more than one
+  const exp=hex&&decSteps(x.la).length>1;
+  const at=`Address ${tstep+1} of ${r.rows.length}`,la=`<div>${V("tat","Logical Address (LA)")} = <b>${fmt(x.la,"la")}</b> ${exp?"":dec(x.la)}</div>`;
+  if(x.why==="out")return $("tr").innerHTML=`<span class="label">${at}</span>`+la+`<div class="res-trap">${fmt(x.la,"la")} ${exp?dec(x.la)+" ":""}is outside the logical address space, which runs from 0 to ${sz(las-1)}. The access traps.</div>`;
   // sections follow the five How to answer steps
   const st=(n,t)=>`<div class="label sec">${n}. ${t}</div>`;
   let h=st(1,"Write every size as a power of two")+
     `<div>${MV.LAS} = ${why(pg.las)}${ann("tat","LAS bits")}</div>`+
     `<div>${MV.PAS} = ${why(pg.pas)}${ann("wt","PAS bits")}</div>`+
-    `<div>${MV.PS} = ${why(pg.page)}${ann("bt","Page Offset (d) bits")}</div>`+
+    // the page size also in full: every division and multiplication below is by this number
+    `<div>${MV.PS} = ${why(pg.page)}${ann("bt","Page Offset (d) bits")} = ${num(page)}</div>`+
     st(2,"Count the bits")+
     `<div>${V("at","p")} bits = ${MV.LAS} bits − ${V("bt","d")} bits = ${r.lb} − ${r.d} = ${r.p}</div>`+
     `<div>${V("ct","f")} bits = ${MV.PAS} bits − ${V("bt","d")} bits = ${r.pb} − ${r.d} = ${r.f}</div>`+
@@ -707,6 +723,9 @@ function renderTrans(){
     `<div>${MV.Frames} = ${pow("f bits")} = ${pow(r.f)} = ${num(r.frames)}</div>`+
     // steps 1 to 3 are the same for every address: a rule sets off the part that changes per address
     `<div class="label sec split">4. Split the logical address – ${at}</div>`+la+
+    // the given address turned into decimal: each digit by 16 to its place, counting from the ones digit
+    (exp?`<div class="in2">Convert ${fmt(x.la,"la")} to decimal: multiply each digit by 16 raised to its place, counting from the ones digit, then add.</div>`+
+      `<div class="in2">${hexExp(x.la,"tat","LA in decimal")}</div>`:"")+
     `<div class="in2">${MV.LA} ÷ ${MV.PS} = ${num(x.la)} ÷ ${num(page)} ${hex?'<span class="hint">(in decimal)</span>':""}</div>`+
     // long division in decimal: P is the quotient, d the remainder
     `<div class="in2"><div class="ldiv"><span class="c2">${V("at",num(x.P))}</span>${ann("at","Page Number (P)")}`+
